@@ -1,11 +1,11 @@
 <mxfile host="app.diagrams.net" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/27.0.9 Chrome/134.0.6998.205 Electron/35.4.0 Safari/537.36" pages="3">
   <diagram name="Diagrama de classes" id="4xPOoUNnqVmvvFk0clRJ">
-    <mxGraphModel dx="3042" dy="1675" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
+    <mxGraphModel dx="1292" dy="888" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3300" pageHeight="2339" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="OQ2_ejMopJnt5l0ZPMEy-26" parent="1" style="shape=folder;fontStyle=1;spacingTop=10;tabWidth=210;tabHeight=20;tabPosition=left;html=1;whiteSpace=wrap;rounded=0;strokeColor=#666666;fillColor=#f5f5f5;fontColor=#333333;verticalAlign=top;labelBackgroundColor=none;" value="&lt;div&gt;&lt;br&gt;&lt;/div&gt;Namespace : Persistencia" vertex="1">
-          <mxGeometry height="510" width="1095" x="80" y="920" as="geometry" />
+          <mxGeometry height="776" width="1095" x="80" y="920" as="geometry" />
         </mxCell>
         <mxCell id="m4r6eH-R7tFnKIZpbgpD-13" parent="1" style="shape=folder;fontStyle=1;spacingTop=10;tabWidth=210;tabHeight=20;tabPosition=left;html=1;whiteSpace=wrap;rounded=0;strokeColor=#666666;fillColor=#f5f5f5;fontColor=#333333;verticalAlign=top;labelBackgroundColor=none;" value="&lt;div&gt;&lt;br&gt;&lt;/div&gt;Namespace : Paineis" vertex="1">
           <mxGeometry height="700" width="1190" x="1460" y="200" as="geometry" />
@@ -455,21 +455,21 @@
           <mxGeometry height="82" width="245" y="34" as="geometry" />
         </mxCell>
         <mxCell id="OQ2_ejMopJnt5l0ZPMEy-24" edge="1" parent="1" source="OQ2_ejMopJnt5l0ZPMEy-30" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=gap;endArrow=open;endFill=0;endSize=12;labelBackgroundColor=none;strokeColor=light-dark(#000000,#000000);fontColor=default;" target="OQ2_ejMopJnt5l0ZPMEy-8">
-          <mxGeometry relative="1" x="0.2415" as="geometry">
+          <mxGeometry relative="1" x="0.1991" as="geometry">
             <Array as="points">
               <mxPoint x="96" y="1029" />
-              <mxPoint x="96" y="1400" />
-              <mxPoint x="1047.5" y="1400" />
+              <mxPoint x="96" y="1667.8" />
+              <mxPoint x="1114.7" y="1667.8" />
             </Array>
           </mxGeometry>
         </mxCell>
         <mxCell id="OQ2_ejMopJnt5l0ZPMEy-48" connectable="0" parent="OQ2_ejMopJnt5l0ZPMEy-24" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];defaultLabelBackgroundColor=gap;labelBackgroundColor=none;fontColor=#46495D;" value="1" vertex="1">
-          <mxGeometry relative="1" x="-0.519" y="1" as="geometry">
+          <mxGeometry relative="1" x="-0.6643" y="1" as="geometry">
             <mxPoint x="7" y="-309" as="offset" />
           </mxGeometry>
         </mxCell>
         <mxCell id="OQ2_ejMopJnt5l0ZPMEy-75" connectable="0" parent="OQ2_ejMopJnt5l0ZPMEy-24" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];defaultLabelBackgroundColor=gap;labelBackgroundColor=none;fontColor=#46495D;" value="1" vertex="1">
-          <mxGeometry relative="1" x="0.9885" as="geometry">
+          <mxGeometry relative="1" x="0.9917" as="geometry">
             <mxPoint x="-11" y="-3" as="offset" />
           </mxGeometry>
         </mxCell>
