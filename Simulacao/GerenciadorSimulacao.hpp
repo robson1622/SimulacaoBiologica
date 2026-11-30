@@ -10,6 +10,8 @@
 #include <random>
 #include <string>
 #include <cstddef>
+#include <vector>
+#include <array>
 
 namespace Simulacao {
 
@@ -17,18 +19,30 @@ namespace Simulacao {
 
     private:
 
+        // Atributos do ambiente
+
         int largura;
         int altura;
-
         int turno;
 
         std::list<std::unique_ptr<SerVivo>> seresVivos;
 
         std::mt19937 gerador;
 
+        // Direcoes de movimentacao
+
+        static const std::array<Vetor, 8> DIRECOES;
+
+        // Metodos auxiliares
+
+        static double distanciaQuadrada(
+            Vetor origem,
+            Vetor destino
+        );
+
     public:
 
-        // Construtor
+        // Construtor e destrutor
 
         GerenciadorSimulacao(
             int largura,
@@ -37,7 +51,8 @@ namespace Simulacao {
 
         ~GerenciadorSimulacao();
 
-        // Getters
+
+        // GETTERS
 
         int getLargura() const;
         int getAltura() const;
@@ -52,21 +67,26 @@ namespace Simulacao {
         const std::list<std::unique_ptr<SerVivo>>&
             getSeresVivos() const;
 
-        // Validacao espacial
+
+        // VALIDACAO ESPACIAL
 
         bool posicaoValida(Vetor posicao) const;
 
         bool posicaoLivre(Vetor posicao) const;
 
-        // Busca
 
-        SerVivo* buscarSerVivo(Vetor posicao);
+        // BUSCA DE INDIVIDUOS
+
+        SerVivo* buscarSerVivo(
+            Vetor posicao
+        );
 
         const SerVivo* buscarSerVivo(
             Vetor posicao
         ) const;
 
-        // Gerenciamento de individuos
+
+        // GERENCIAMENTO DE INDIVIDUOS
 
         bool adicionarSerVivo(
             std::unique_ptr<SerVivo> ser
@@ -87,7 +107,54 @@ namespace Simulacao {
 
         void limpar();
 
-        // Renderizacao provisoria
+
+        // PERCEPCAO DO AMBIENTE
+
+        std::vector<Vetor> buscarPosicoesLivres(
+            Vetor centro,
+            int raio = 1
+        ) const;
+
+        std::vector<SerVivo*> buscarSeresVisiveis(
+            const Animal& animal
+        );
+
+        SerVivo* buscarPresaMaisProxima(
+            const Animal& animal
+        );
+
+        Animal* buscarPredadorMaisProximo(
+            const Animal& animal
+        );
+
+        Animal* buscarParceiroMaisProximo(
+            const Animal& animal
+        );
+
+
+        // MOVIMENTACAO
+
+        bool moverAnimal(
+            Animal& animal,
+            Vetor direcao
+        );
+
+        bool moverAleatoriamente(
+            Animal& animal
+        );
+
+        bool moverEmDirecao(
+            Animal& animal,
+            Vetor destino
+        );
+
+        bool moverParaLonge(
+            Animal& animal,
+            Vetor ameaca
+        );
+
+
+        // RENDERIZACAO PROVISORIA
 
         std::string renderizarMapa() const;
 

@@ -4,6 +4,9 @@
 #include <stdexcept>
 #include <sstream>
 #include <utility>
+#include <vector>
+#include <array>
+#include <limits>
 
 namespace Simulacao {
 
@@ -302,6 +305,129 @@ namespace Simulacao {
 
         return mapa.str();
 
+    }
+
+    // MOVIMENTACAO E PERCEPCAO
+
+    const std::array<Vetor, 8> GerenciadorSimulacao::DIRECOES = {
+        Vetor(-1, -1), Vetor(0, -1), Vetor(1, -1),
+        Vetor(-1, 0),                Vetor(1, 0),
+        Vetor(-1, 1),  Vetor(0, 1),  Vetor(1, 1)
+    };
+
+    double GerenciadorSimulacao::distanciaQuadrada(Vetor origem, Vetor destino) {
+        double dx = static_cast<double>(destino.getX()) - origem.getX();
+        double dy = static_cast<double>(destino.getY()) - origem.getY();
+        return dx * dx + dy * dy;
+    }
+
+    std::vector<Vetor> GerenciadorSimulacao::buscarPosicoesLivres(Vetor centro, int raio) const {
+        std::vector<Vetor> posicoes;
+        if (raio <= 0 || !posicaoValida(centro)) return posicoes;
+        int xmin = centro.getX() - std::min(raio, centro.getX());
+        int xmax = centro.getX() + std::min(raio, largura - 1 - centro.getX());
+        int ymin = centro.getY() - std::min(raio, centro.getY());
+        int ymax = centro.getY() + std::min(raio, altura - 1 - centro.getY());
+        for (int y = ymin; y <= ymax; ++y) {
+            for (int x = xmin; x <= xmax; ++x) {
+                Vetor posicao(x, y);
+                if (posicao != centro && posicaoLivre(posicao))
+                    posicoes.push_back(posicao);
+            }
+        }
+        return posicoes;
+    }
+
+    std::vector<SerVivo*> GerenciadorSimulacao::buscarSeresVisiveis(const Animal& animal) {
+        std::vector<SerVivo*> visiveis;
+        if (!animal.estaVivo()) return visiveis;
+        for (auto& ser : seresVivos) {
+            if (ser.get() != &animal && ser->estaVivo() &&
+                animal.estaNoCampoDeVisao(ser->getPosicao()))
+                visiveis.push_back(ser.get());
+        }
+        return visiveis;
+    }
+
+    SerVivo* GerenciadorSimulacao::buscarPresaMaisProxima(const Animal& animal) {
+        SerVivo* presa = nullptr;
+        double menor = std::numeric_limits<double>::infinity();
+        for (auto* ser : buscarSeresVisiveis(animal)) {
+            if (!animal.ehPresa(ser->getEspecie())) continue;
+            double d = distanciaQuadrada(animal.getPosicao(), ser->getPosicao());
+            if (d < menor) { menor = d; presa = ser; }
+        }
+        return presa;
+    }
+
+    Animal* GerenciadorSimulacao::buscarPredadorMaisProximo(const Animal& animal) {
+        Animal* predador = nullptr;
+        double menor = std::numeric_limits<double>::infinity();
+        for (auto* ser : buscarSeresVisiveis(animal)) {
+            if (!animal.ehPredador(ser->getEspecie())) continue;
+            auto* candidato = dynamic_cast<Animal*>(ser);
+            if (!candidato) continue;
+            double d = distanciaQuadrada(animal.getPosicao(), candidato->getPosicao());
+            if (d < menor) { menor = d; predador = candidato; }
+        }
+        return predador;
+    }
+
+    Animal* GerenciadorSimulacao::buscarParceiroMaisProximo(const Animal& animal) {
+        if (!animal.podeReproduzir()) return nullptr;
+        Animal* parceiro = nullptr;
+        double menor = std::numeric_limits<double>::infinity();
+        for (auto* ser : buscarSeresVisiveis(animal)) {
+            if (ser->getEspecie() != animal.getEspecie()) continue;
+            auto* candidato = dynamic_cast<Animal*>(ser);
+            if (!candidato || !candidato->podeReproduzir()) continue;
+            double d = distanciaQuadrada(animal.getPosicao(), candidato->getPosicao());
+            if (d < menor) { menor = d; parceiro = candidato; }
+        }
+        return parceiro;
+    }
+
+    bool GerenciadorSimulacao::moverAnimal(Animal& animal, Vetor direcao) {
+        if (!animal.podeMovimentar() ||
+            buscarSerVivo(animal.getPosicao()) != &animal ||
+            std::find(DIRECOES.begin(), DIRECOES.end(), direcao) == DIRECOES.end())
+            return false;
+        Vetor destino = animal.getPosicao() + direcao;
+        return posicaoLivre(destino) && animal.movimentar(direcao);
+    }
+
+    bool GerenciadorSimulacao::moverAleatoriamente(Animal& animal) {
+        if (!animal.podeMovimentarAleatoriamente()) return false;
+        auto posicoes = buscarPosicoesLivres(animal.getPosicao());
+        if (posicoes.empty()) return false;
+        std::uniform_int_distribution<std::size_t> distribuicao(0, posicoes.size() - 1);
+        return moverAnimal(animal, posicoes[distribuicao(gerador)] - animal.getPosicao());
+    }
+
+    bool GerenciadorSimulacao::moverEmDirecao(Animal& animal, Vetor destino) {
+        if (!animal.podeMovimentar()) return false;
+        Vetor melhor(0, 0);
+        double menor = distanciaQuadrada(animal.getPosicao(), destino);
+        for (const auto& direcao : DIRECOES) {
+            Vetor nova = animal.getPosicao() + direcao;
+            if (!posicaoLivre(nova)) continue;
+            double d = distanciaQuadrada(nova, destino);
+            if (d < menor) { menor = d; melhor = direcao; }
+        }
+        return melhor != Vetor(0, 0) && moverAnimal(animal, melhor);
+    }
+
+    bool GerenciadorSimulacao::moverParaLonge(Animal& animal, Vetor ameaca) {
+        if (!animal.podeMovimentar()) return false;
+        Vetor melhor(0, 0);
+        double maior = distanciaQuadrada(animal.getPosicao(), ameaca);
+        for (const auto& direcao : DIRECOES) {
+            Vetor nova = animal.getPosicao() + direcao;
+            if (!posicaoLivre(nova)) continue;
+            double d = distanciaQuadrada(nova, ameaca);
+            if (d > maior) { maior = d; melhor = direcao; }
+        }
+        return melhor != Vetor(0, 0) && moverAnimal(animal, melhor);
     }
 
 }
