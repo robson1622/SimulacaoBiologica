@@ -7,6 +7,7 @@
 #include <vector>
 #include <array>
 #include <limits>
+#include <cmath>
 
 namespace Simulacao {
 
@@ -266,6 +267,9 @@ namespace Simulacao {
     void GerenciadorSimulacao::limpar() {
 
         seresVivos.clear();
+        recemNascidos.clear();
+        tentaramReproduzir.clear();
+        eventos.clear();
 
         turno = 0;
 
@@ -380,7 +384,8 @@ namespace Simulacao {
         for (auto* ser : buscarSeresVisiveis(animal)) {
             if (ser->getEspecie() != animal.getEspecie()) continue;
             auto* candidato = dynamic_cast<Animal*>(ser);
-            if (!candidato || !candidato->podeReproduzir()) continue;
+            if (!candidato || !candidato->podeReproduzir() ||
+                recemNascidos.count(candidato) || tentaramReproduzir.count(candidato)) continue;
             double d = distanciaQuadrada(animal.getPosicao(), candidato->getPosicao());
             if (d < menor) { menor = d; parceiro = candidato; }
         }
@@ -393,7 +398,10 @@ namespace Simulacao {
             std::find(DIRECOES.begin(), DIRECOES.end(), direcao) == DIRECOES.end())
             return false;
         Vetor destino = animal.getPosicao() + direcao;
-        return posicaoLivre(destino) && animal.movimentar(direcao);
+        if (!posicaoValida(destino)) return false;
+        if (auto* ocupante = buscarSerVivo(destino))
+            return tentarCaptura(animal, *ocupante);
+        return animal.movimentar(direcao);
     }
 
     bool GerenciadorSimulacao::moverAleatoriamente(Animal& animal) {
@@ -410,7 +418,10 @@ namespace Simulacao {
         double menor = distanciaQuadrada(animal.getPosicao(), destino);
         for (const auto& direcao : DIRECOES) {
             Vetor nova = animal.getPosicao() + direcao;
-            if (!posicaoLivre(nova)) continue;
+            if (!posicaoValida(nova)) continue;
+            auto* ocupante = buscarSerVivo(nova);
+            if (ocupante && !(nova == destino && animal.podeCacar() &&
+                animal.ehPresa(ocupante->getEspecie()))) continue;
             double d = distanciaQuadrada(nova, destino);
             if (d < menor) { menor = d; melhor = direcao; }
         }
@@ -430,4 +441,204 @@ namespace Simulacao {
         return melhor != Vetor(0, 0) && moverAnimal(animal, melhor);
     }
 
+
+    bool GerenciadorSimulacao::sortear(double p) {
+        return std::bernoulli_distribution(std::clamp(p, 0.0, 1.0))(gerador);
+    }
+
+    void GerenciadorSimulacao::definirSemente(std::uint32_t semente) {
+        gerador.seed(semente);
+    }
+
+    void GerenciadorSimulacao::registrar(const std::string& evento) {
+        eventos.push_back("Turno " + std::to_string(turno) + ": " + evento);
+    }
+
+    const std::vector<std::string>& GerenciadorSimulacao::getEventos() const {
+        return eventos;
+    }
+
+    double GerenciadorSimulacao::calcularProbabilidadeFuga(
+        const Animal& presa, const Animal& predador) const {
+        double a = presa.getVelocidadeMaxima(), b = predador.getVelocidadeMaxima();
+        return a+b > 0 ? a/(a+b) : 0.0;
+    }
+
+    bool GerenciadorSimulacao::tentarFuga(Animal& presa, const Animal& predador) {
+        if (!presa.estaVivo() || !predador.podeCacar() || !predador.podeMovimentar() ||
+            !presa.ehPredador(predador.getEspecie()) ||
+            buscarSerVivo(presa.getPosicao()) != &presa ||
+            buscarSerVivo(predador.getPosicao()) != &predador) return false;
+        Vetor d = presa.getPosicao() - predador.getPosicao();
+        if (std::find(DIRECOES.begin(), DIRECOES.end(), d) == DIRECOES.end()) return false;
+        return sortear(calcularProbabilidadeFuga(presa, predador));
+    }
+
+    bool GerenciadorSimulacao::tentarCaptura(Animal& predador, SerVivo& presa) {
+        if (!predador.podeCacar() || !predador.podeMovimentar() || !presa.estaVivo() ||
+            !predador.ehPresa(presa.getEspecie()) ||
+            buscarSerVivo(predador.getPosicao()) != &predador ||
+            buscarSerVivo(presa.getPosicao()) != &presa) return false;
+        Vetor d = presa.getPosicao() - predador.getPosicao();
+        if (std::find(DIRECOES.begin(), DIRECOES.end(), d) == DIRECOES.end()) return false;
+        if (auto* animal = dynamic_cast<Animal*>(&presa)) {
+            if (tentarFuga(*animal, predador)) {
+                predador.imobilizar();
+                registrar("Fuga: " + presa.renderizar() + " escapou de " + predador.renderizar());
+                return false;
+            }
+        }
+        auto descricao = predador.renderizar() + " capturou " + presa.renderizar();
+        if (!predador.alimentar(presa)) return false;
+        // A celula ficou livre; a alimentacao nao elimina o movimento disponivel.
+        bool moveu = predador.movimentar(d);
+        registrar(descricao);
+        return moveu;
+    }
+
+    bool GerenciadorSimulacao::cacar(Animal& predador) {
+        while (predador.podeCacar() && predador.podeMovimentar()) {
+            auto* presa = buscarPresaMaisProxima(predador);
+            if (!presa) return false;
+            if (!moverEmDirecao(predador, presa->getPosicao())) return false;
+            if (!presa->estaVivo()) return true;
+        }
+        return false;
+    }
+
+    bool GerenciadorSimulacao::fugir(Animal& animal) {
+        bool moveu = false;
+        while (animal.podeMovimentar()) {
+            auto* predador = buscarPredadorMaisProximo(animal);
+            if (!predador || !moverParaLonge(animal, predador->getPosicao())) break;
+            moveu = true;
+        }
+        return moveu;
+    }
+
+    bool GerenciadorSimulacao::tentarReproducaoAnimal(Animal& a, Animal& b) {
+        if (buscarSerVivo(a.getPosicao()) != &a || buscarSerVivo(b.getPosicao()) != &b ||
+            !a.podeReproduzirCom(b) || recemNascidos.count(&a) || recemNascidos.count(&b) ||
+            tentaramReproduzir.count(&a) || tentaramReproduzir.count(&b) ||
+            buscarPredadorMaisProximo(a) || buscarPredadorMaisProximo(b)) return false;
+        auto livres = buscarPosicoesLivres(a.getPosicao());
+        auto outras = buscarPosicoesLivres(b.getPosicao());
+        for (auto pos : outras)
+            if (std::find(livres.begin(), livres.end(), pos) == livres.end()) livres.push_back(pos);
+        if (livres.empty()) return false;
+        if (emTurno) { tentaramReproduzir.insert(&a); tentaramReproduzir.insert(&b); }
+        if (!sortear(std::min(a.getTaxaReproducao(), b.getTaxaReproducao()))) return false;
+        std::shuffle(livres.begin(), livres.end(), gerador);
+        auto filho = a.reproduzir(b, livres.front());
+        auto* ptr = filho.get();
+        if (!adicionarSerVivo(std::move(filho))) return false;
+        if (emTurno) recemNascidos.insert(ptr);
+        registrar("Nascimento: " + ptr->renderizar());
+        return true;
+    }
+
+    bool GerenciadorSimulacao::reproduzirAnimal(Animal& animal) {
+        while (animal.podeReproduzir() && !buscarPredadorMaisProximo(animal)) {
+            auto* parceiro = buscarParceiroMaisProximo(animal);
+            if (!parceiro || buscarPredadorMaisProximo(*parceiro)) return false;
+            if (animal.podeReproduzirCom(*parceiro)) return tentarReproducaoAnimal(animal, *parceiro);
+            if (!animal.podeMovimentar() || !moverEmDirecao(animal, parceiro->getPosicao())) return false;
+        }
+        return false;
+    }
+
+    int GerenciadorSimulacao::reproduzirVegetal(Vegetal& vegetal) {
+        if (buscarSerVivo(vegetal.getPosicao()) != &vegetal || !vegetal.podeReproduzir() ||
+            recemNascidos.count(&vegetal)) return 0;
+        auto livres = buscarPosicoesLivres(vegetal.getPosicao(), vegetal.getRaioDispersao());
+        if (livres.empty() || !sortear(vegetal.getTaxaReproducao())) return 0;
+        std::shuffle(livres.begin(), livres.end(), gerador);
+        int limite = vegetal.calcularQuantidadeSementes(), total = 0;
+        for (auto pos : livres) {
+            if (total >= limite) break;
+            auto semente = vegetal.gerarSemente(pos);
+            auto* ptr = semente.get();
+            if (adicionarSerVivo(std::move(semente))) {
+                ++total;
+                if (emTurno) recemNascidos.insert(ptr);
+            }
+        }
+        if (total) registrar("Sementes geradas: " + std::to_string(total));
+        return total;
+    }
+
+    void GerenciadorSimulacao::agirAnimal(Animal& animal) {
+        if (!animal.estaVivo() || animal.estaImobilizado()) return;
+        if (buscarPredadorMaisProximo(animal)) { fugir(animal); return; }
+        if (animal.podeReproduzir() && !tentaramReproduzir.count(&animal) &&
+            buscarParceiroMaisProximo(animal)) {
+            if (reproduzirAnimal(animal)) return;
+            if (buscarPredadorMaisProximo(animal)) { fugir(animal); return; }
+        }
+        if (animal.podeCacar() && buscarPresaMaisProxima(animal)) { cacar(animal); return; }
+        while (moverAleatoriamente(animal)) {}
+    }
+
+    void GerenciadorSimulacao::executarTurno() {
+        ++turno;
+        emTurno = true;
+        recemNascidos.clear();
+        tentaramReproduzir.clear();
+        std::vector<SerVivo*> ordem;
+        for (auto& ser : seresVivos) if (ser->estaVivo()) ordem.push_back(ser.get());
+        // Preparar todos antes das acoes: nao reiniciar penalidades ou movimentos no meio do turno.
+        for (auto* ser : ordem) {
+            auto nome = ser->renderizar();
+            ser->atualizar();
+            if (!ser->estaVivo()) registrar("Morte por falta de energia: " + nome);
+        }
+        for (auto* ser : ordem) {
+            if (!ser->estaVivo()) continue;
+            if (auto* animal = dynamic_cast<Animal*>(ser)) agirAnimal(*animal);
+            else if (auto* vegetal = dynamic_cast<Vegetal*>(ser)) reproduzirVegetal(*vegetal);
+        }
+        recemNascidos.clear();
+        tentaramReproduzir.clear();
+        emTurno = false;
+        removerMortos();
+    }
+
+    std::size_t GerenciadorSimulacao::gerarPopulacaoAleatoria(Especie especie, std::size_t quantidade) {
+        std::vector<Vetor> livres;
+        for (int y=0; y<altura; ++y) for (int x=0; x<largura; ++x)
+            if (posicaoLivre(Vetor(x,y))) livres.emplace_back(x,y);
+        std::shuffle(livres.begin(), livres.end(), gerador);
+        std::size_t total = 0;
+        for (auto pos : livres) {
+            if (total >= quantidade) break;
+            if (especie == Especie::PLANTA ? adicionarVegetal(pos) : adicionarAnimal(especie,pos)) ++total;
+        }
+        return total;
+    }
+
+    bool GerenciadorSimulacao::todosAnimaisMortos() const {
+        for (const auto& ser : seresVivos)
+            if (ser->estaVivo() && dynamic_cast<const Animal*>(ser.get())) return false;
+        return true;
+    }
+
+    bool GerenciadorSimulacao::cadeiaAlimentarQuebrada() const {
+        // Quebra: pelo menos uma especie animal presente perdeu todas as suas fontes de alimento.
+        for (const auto& ser : seresVivos) {
+            auto* animal = dynamic_cast<const Animal*>(ser.get());
+            if (!animal || !animal->estaVivo()) continue;
+            bool alimento = false;
+            for (const auto& outro : seresVivos)
+                if (outro->estaVivo() && animal->ehPresa(outro->getEspecie())) { alimento = true; break; }
+            if (!alimento) return true;
+        }
+        return false;
+    }
+
+    std::string GerenciadorSimulacao::motivoEncerramento(int limite, bool cadeia, bool extincao) const {
+        if (limite > 0 && turno >= limite) return "Limite de turnos";
+        if (extincao && todosAnimaisMortos()) return "Todos os animais morreram";
+        if (cadeia && cadeiaAlimentarQuebrada()) return "Cadeia alimentar quebrada";
+        return {};
+    }
 }

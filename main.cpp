@@ -1,92 +1,91 @@
 
 #include <iostream>
-#include <cassert>
+#include <thread>
+#include <chrono>
 
-#include "Simulacao/Animal.hpp"
+#include "Simulacao/GerenciadorSimulacao.hpp"
 
 using namespace Simulacao;
 
 int main() {
 
-    Animal raposa(
-        Vetor(5, 5),
-        Especie::RAPOSA,
-        85
-    );
+    GerenciadorSimulacao simulacao(30, 20);
 
-    assert(!raposa.estaImobilizado());
-    assert(raposa.podeMovimentar());
-    assert(raposa.podeReproduzir());
-    assert(raposa.podeCacar());
+    simulacao.gerarPopulacaoAleatoria(
+        Especie::RAPOSA, 5);
 
-    std::cout << "[OK] Estado inicial\n";
+    simulacao.gerarPopulacaoAleatoria(
+        Especie::AGUIA, 3);
 
+    simulacao.gerarPopulacaoAleatoria(
+        Especie::COBRA, 5);
 
-    // Simular falha na captura
+    simulacao.gerarPopulacaoAleatoria(
+        Especie::GALINHA, 15);
 
-    raposa.imobilizar();
+    simulacao.gerarPopulacaoAleatoria(
+        Especie::COELHO, 20);
 
-    assert(raposa.estaImobilizado());
-    assert(raposa.getTurnosImobilizado() == 2);
-    assert(raposa.getMovimentosRestantes() == 0);
+    simulacao.gerarPopulacaoAleatoria(
+        Especie::PLANTA, 100);
 
-    assert(!raposa.podeMovimentar());
-    assert(!raposa.podeCacar());
-    assert(!raposa.podeReproduzir());
+    const int limiteTurnos = 500;
 
-    std::cout << "[OK] Aplicacao da penalidade\n";
+    while (simulacao.motivoEncerramento(
+        limiteTurnos, false, true).empty()) {
 
+        // Limpar terminal
 
-    // Primeiro turno
+        std::cout << "\033[2J\033[H";
 
-    raposa.atualizar();
+        std::cout << "SIMULACAO BIOLOGICA\n";
 
-    assert(raposa.estaImobilizado());
-    assert(raposa.getTurnosImobilizado() == 1);
-    assert(!raposa.podeMovimentar());
-    assert(raposa.getEnergia() == 83);
+        std::cout << "Turno: "
+                  << simulacao.getTurno()
+                  << "\n\n";
 
-    std::cout << "[OK] Primeiro turno imobilizado\n";
+        std::cout << simulacao.renderizarMapa();
 
+        std::cout << "\nPOPULACAO\n";
 
-    // Segundo turno
+        std::cout << "Raposas: "
+            << simulacao.getQuantidadeEspecie(
+                Especie::RAPOSA) << '\n';
 
-    raposa.atualizar();
+        std::cout << "Aguias: "
+            << simulacao.getQuantidadeEspecie(
+                Especie::AGUIA) << '\n';
 
-    assert(raposa.estaImobilizado());
-    assert(raposa.getTurnosImobilizado() == 0);
-    assert(!raposa.podeMovimentar());
-    assert(raposa.getEnergia() == 81);
+        std::cout << "Cobras: "
+            << simulacao.getQuantidadeEspecie(
+                Especie::COBRA) << '\n';
 
-    std::cout << "[OK] Segundo turno imobilizado\n";
+        std::cout << "Galinhas: "
+            << simulacao.getQuantidadeEspecie(
+                Especie::GALINHA) << '\n';
 
+        std::cout << "Coelhos: "
+            << simulacao.getQuantidadeEspecie(
+                Especie::COELHO) << '\n';
 
-    // Terceiro turno
+        std::cout << "Plantas: "
+            << simulacao.getQuantidadeEspecie(
+                Especie::PLANTA) << '\n';
 
-    raposa.atualizar();
+        std::cout << std::flush;
 
-    assert(!raposa.estaImobilizado());
-    assert(raposa.podeMovimentar());
-    assert(raposa.podeCacar());
+        std::this_thread::sleep_for(
+            std::chrono::milliseconds(300)
+        );
 
-    assert(raposa.getMovimentosRestantes()
-           == raposa.getVelocidadeMaxima());
+        simulacao.executarTurno();
+    }
 
-    assert(raposa.getEnergia() == 79);
+    std::cout << "\nSIMULACAO ENCERRADA\n";
 
-    std::cout << "[OK] Recuperacao dos movimentos\n";
-
-
-    // Verificar deslocamento apos recuperacao
-
-    assert(raposa.movimentar(Vetor(1, 0)));
-
-    assert(raposa.getPosicao() == Vetor(6, 5));
-    assert(raposa.getEnergia() == 78);
-
-    std::cout << "[OK] Movimento apos penalidade\n";
-
-    std::cout << "\nTodos os testes passaram!\n";
+    std::cout << simulacao.motivoEncerramento(
+        limiteTurnos, false, true
+    ) << '\n';
 
     return 0;
 }

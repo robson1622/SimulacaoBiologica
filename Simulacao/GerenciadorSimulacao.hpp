@@ -12,6 +12,8 @@
 #include <cstddef>
 #include <vector>
 #include <array>
+#include <set>
+#include <cstdint>
 
 namespace Simulacao {
 
@@ -28,6 +30,13 @@ namespace Simulacao {
         std::list<std::unique_ptr<SerVivo>> seresVivos;
 
         std::mt19937 gerador;
+        std::set<const SerVivo*> recemNascidos;
+        std::set<const Animal*> tentaramReproduzir;
+        std::vector<std::string> eventos;
+        bool emTurno = false;
+        bool sortear(double probabilidade);
+        void registrar(const std::string& evento);
+        void agirAnimal(Animal& animal);
 
         // Direcoes de movimentacao
 
@@ -157,6 +166,39 @@ namespace Simulacao {
         // RENDERIZACAO PROVISORIA
 
         std::string renderizarMapa() const;
+
+        // CACA E FUGA
+
+        double calcularProbabilidadeFuga(
+            const Animal& presa,
+            const Animal& predador
+        ) const;
+        
+        bool tentarFuga(
+            Animal& presa,
+            const Animal& predador
+        );
+        
+        bool tentarCaptura(
+            Animal& predador,
+            SerVivo& presa
+        );
+        
+        bool cacar(Animal& predador);
+        
+        bool fugir(Animal& animal);
+
+        bool tentarReproducaoAnimal(Animal& animal, Animal& parceiro);
+        bool reproduzirAnimal(Animal& animal);
+        int reproduzirVegetal(Vegetal& vegetal);
+        void executarTurno();
+        void definirSemente(std::uint32_t semente);
+        std::size_t gerarPopulacaoAleatoria(Especie especie, std::size_t quantidade);
+        bool todosAnimaisMortos() const;
+        bool cadeiaAlimentarQuebrada() const;
+        std::string motivoEncerramento(int limiteTurnos = 0,
+            bool verificarCadeia = true, bool verificarExtincao = true) const;
+        const std::vector<std::string>& getEventos() const;
 
     };
 
