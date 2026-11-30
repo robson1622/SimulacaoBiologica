@@ -27,7 +27,9 @@ namespace Simulacao {
           alcanceAtaque(1),
           movimentosRestantes(0),
           comFome(true),
-          reproduziuNoTurno(false) {
+          reproduziuNoTurno(false),
+          turnosImobilizado(0),
+          imobilizadoNoTurno(false) {
 
         configurarEspecie();
 
@@ -136,6 +138,34 @@ namespace Simulacao {
     }
 
 
+    // CONTROLE DE IMOBILIZACAO
+
+    int Animal::getTurnosImobilizado() const {
+
+        return turnosImobilizado;
+
+    }
+
+    bool Animal::estaImobilizado() const {
+
+        return imobilizadoNoTurno;
+
+    }
+
+    void Animal::imobilizar(int turnos) {
+
+        if (!estaVivo() || turnos <= 0) {
+            return;
+        }
+
+        turnosImobilizado = std::max(turnosImobilizado, turnos);
+        imobilizadoNoTurno = true;
+        movimentosRestantes = 0;
+        velocidade = Vetor(0, 0);
+
+    }
+
+
     // SETTERS
 
     void Animal::setVelocidadeMaxima(int velocidade) {
@@ -192,8 +222,6 @@ namespace Simulacao {
 
         }
 
-        movimentosRestantes = velocidadeMaxima;
-
         reproduziuNoTurno = false;
 
         velocidade = Vetor(0, 0);
@@ -202,6 +230,16 @@ namespace Simulacao {
 
         atualizarFome();
 
+        // Bloquear o turno inteiro antes de decrementar a penalidade.
+        imobilizadoNoTurno = turnosImobilizado > 0;
+
+        if (imobilizadoNoTurno) {
+            --turnosImobilizado;
+            movimentosRestantes = 0;
+        } else {
+            movimentosRestantes = estaVivo() ? velocidadeMaxima : 0;
+        }
+
     }
 
 
@@ -209,13 +247,14 @@ namespace Simulacao {
 
     bool Animal::podeCacar() const {
 
-        return estaVivo() && comFome;
+        return estaVivo() && !estaImobilizado() && comFome;
 
     }
 
     bool Animal::podeReproduzir() const {
 
         return estaVivo()
+            && !estaImobilizado()
             && !reproduziuNoTurno
             && energia >= ENERGIA_REPRODUCAO;
 
@@ -224,6 +263,7 @@ namespace Simulacao {
     bool Animal::podeMovimentar() const {
 
         return estaVivo()
+            && !estaImobilizado()
             && movimentosRestantes > 0
             && energia > CUSTO_MOVIMENTO;
 

@@ -1,8 +1,8 @@
+
 #ifndef ANIMAL_HPP
 #define ANIMAL_HPP
 
 #include "SerVivo.hpp"
-
 #include <memory>
 
 namespace Simulacao {
@@ -11,16 +11,22 @@ namespace Simulacao {
 
     private:
 
+        // ATRIBUTOS
+
         int velocidadeMaxima;
         int raioVisao;
         int alcanceAtaque;
-
         int movimentosRestantes;
 
         bool comFome;
         bool reproduziuNoTurno;
 
-        // Parametros energeticos
+        // CONTROLE DE IMOBILIZACAO
+
+        int turnosImobilizado;
+        bool imobilizadoNoTurno;
+
+        // CONSTANTES DE ENERGIA
 
         static constexpr int CUSTO_TURNO = 2;
         static constexpr int CUSTO_MOVIMENTO = 1;
@@ -33,16 +39,23 @@ namespace Simulacao {
         static constexpr int ENERGIA_ALIMENTO_ANIMAL = 50;
         static constexpr int ENERGIA_ALIMENTO_VEGETAL = 25;
 
+        // CONTROLE DE FOME
+
         static constexpr int LIMITE_INFERIOR_FOME = 60;
         static constexpr int LIMITE_SUPERIOR_FOME = 90;
 
-        void configurarEspecie();
+        // PENALIDADES
 
+        static constexpr int PENALIDADE_FUGA = 2;
+
+        // METODOS INTERNOS
+
+        void configurarEspecie();
         void atualizarFome();
 
     public:
 
-        // Construtor
+        // CONSTRUTOR E DESTRUTOR
 
         Animal(
             Vetor posicao,
@@ -52,7 +65,7 @@ namespace Simulacao {
 
         ~Animal() override;
 
-        // Getters
+        // GETTERS
 
         int getVelocidadeMaxima() const;
         int getRaioVisao() const;
@@ -62,37 +75,53 @@ namespace Simulacao {
         bool estaComFome() const;
         bool jaReproduziu() const;
 
-        // Setters
+        // CONTROLE DE IMOBILIZACAO
+
+        int getTurnosImobilizado() const;
+
+        bool estaImobilizado() const;
+
+        void imobilizar(
+            int turnos = PENALIDADE_FUGA
+        );
+
+        // SETTERS
 
         void setVelocidadeMaxima(int velocidade);
         void setRaioVisao(int raio);
         void setAlcanceAtaque(int alcance);
 
-        // Comportamento
+        // ATUALIZACAO
 
         void atualizar() override;
+
+        // CONDICOES DE COMPORTAMENTO
 
         bool podeCacar() const;
         bool podeReproduzir() const;
         bool podeMovimentar() const;
         bool podeMovimentarAleatoriamente() const;
 
-        // Relacoes alimentares
+        // RELACOES ALIMENTARES
 
         bool ehPresa(Especie especie) const;
         bool ehPredador(Especie especie) const;
 
+        // ALIMENTACAO
+
         bool alimentar(SerVivo& alimento);
 
-        // Movimentacao
+        // MOVIMENTACAO
 
         bool movimentar(Vetor direcao);
+
+        // VISAO E ALCANCE
 
         bool estaNoCampoDeVisao(Vetor posicao) const;
 
         bool estaAoAlcance(Vetor posicao) const;
 
-        // Reproducao
+        // REPRODUCAO
 
         bool podeReproduzirCom(
             const Animal& parceiro
@@ -103,7 +132,7 @@ namespace Simulacao {
             Vetor posicaoFilhote
         );
 
-        // Renderizacao
+        // RENDERIZACAO
 
         std::string renderizar() const override;
 
