@@ -14,4 +14,4 @@ cmake_install.cmake
 
 # Arquivos temporarios
 *.tmp
-*.swp
+*.swp/simulador_teste
