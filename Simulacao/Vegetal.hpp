@@ -23,16 +23,13 @@ namespace Simulacao {
 
     public:
 
-        // Construtor
         explicit Vegetal(
             Vetor posicao,
             int energiaInicial = 20
         );
 
-        // Destrutor
         ~Vegetal() override;
 
-        // Getters
         int getEnergiaPorTurno() const;
 
         int getEnergiaMinimaReproducao() const;
@@ -43,7 +40,6 @@ namespace Simulacao {
 
         int getRaioDispersao() const;
 
-        // Setters
         void setEnergiaPorTurno(int quantidade);
 
         void setEnergiaMinimaReproducao(int quantidade);
@@ -54,12 +50,10 @@ namespace Simulacao {
 
         void setRaioDispersao(int raio);
 
-        // Comportamento
-        void atualizar() override;
+        bool atualizar() override;
 
         void fotossintese();
 
-        // Reproducao
         bool podeReproduzir() const;
 
         int calcularQuantidadeSementes() const;
@@ -68,7 +62,6 @@ namespace Simulacao {
             Vetor posicao
         );
 
-        // Renderizacao
         std::string renderizar() const override;
 
     };

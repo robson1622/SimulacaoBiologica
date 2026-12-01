@@ -6,7 +6,6 @@
 
 #include "../Renderizacao/Renderizavel.hpp"
 
-// #include "../Renderizacao/Expressao.hpp"
 
 namespace Simulacao {
 
@@ -23,11 +22,9 @@ namespace Simulacao {
 
         double taxaReproducao;
 
-        // Renderizacao::Expressao expressao;
 
     public:
 
-        // Construtor
         SerVivo(
             Vetor posicao,
             Renderizacao::Tipo tipo,
@@ -38,10 +35,8 @@ namespace Simulacao {
             double taxaReproducao
         );
 
-        // Destrutor
         ~SerVivo() override;
 
-        // Getters
         Especie getEspecie() const;
 
         int getEnergia() const;
@@ -52,21 +47,14 @@ namespace Simulacao {
         double getTaxaReproducao() const;
         double getPercentualEnergia() const;
 
-        // Setters
         void setEnergia(int energia);
         void setVelocidade(Vetor velocidade);
         void setTaxaReproducao(double taxa);
 
-        // Gerenciamento de energia
         void ganharEnergia(int quantidade);
-        void perderEnergia(int quantidade);
+        bool perderEnergia(int quantidade);
 
-        // Estado do ser vivo
-        bool estaVivo() const;
-        void morrer();
-
-        // Comportamento
-        virtual void atualizar() = 0;
+        virtual bool atualizar() = 0;
 
     };
 

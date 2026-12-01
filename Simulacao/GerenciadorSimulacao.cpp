@@ -8,10 +8,9 @@
 #include <array>
 #include <limits>
 #include <cmath>
+#include <iterator>
 
 namespace Simulacao {
-
-    // CONSTRUTOR
 
     GerenciadorSimulacao::GerenciadorSimulacao(
         int largura,
@@ -35,56 +34,31 @@ namespace Simulacao {
     GerenciadorSimulacao::~GerenciadorSimulacao()
         = default;
 
-
-    // GETTERS
-
     int GerenciadorSimulacao::getLargura() const {
-
         return largura;
-
     }
-
     int GerenciadorSimulacao::getAltura() const {
-
         return altura;
-
     }
 
     int GerenciadorSimulacao::getTurno() const {
-
         return turno;
-
     }
 
     std::size_t
     GerenciadorSimulacao::getQuantidadeSeresVivos() const {
-
-        return std::count_if(
-            seresVivos.begin(),
-            seresVivos.end(),
-
-            [](const auto& ser) {
-
-                return ser->estaVivo();
-
-            }
-        );
-
+      return seresVivos.size();
     }
 
     std::size_t
-    GerenciadorSimulacao::getQuantidadeEspecie(
-        Especie especie
-    ) const {
+    GerenciadorSimulacao::getQuantidadeEspecie(Especie especie) const {
 
         return std::count_if(
             seresVivos.begin(),
             seresVivos.end(),
-
             [especie](const auto& ser) {
 
-                return ser->estaVivo()
-                    && ser->getEspecie() == especie;
+                return ser->getEspecie() == especie;
 
             }
         );
@@ -93,17 +67,10 @@ namespace Simulacao {
 
     const std::list<std::unique_ptr<SerVivo>>&
     GerenciadorSimulacao::getSeresVivos() const {
-
         return seresVivos;
-
     }
 
-
-    // VALIDACAO ESPACIAL
-
-    bool GerenciadorSimulacao::posicaoValida(
-        Vetor posicao
-    ) const {
+    bool GerenciadorSimulacao::posicaoValida(Vetor posicao) const {
 
         return posicao.getX() >= 0
             && posicao.getX() < largura
@@ -112,171 +79,120 @@ namespace Simulacao {
 
     }
 
-    bool GerenciadorSimulacao::posicaoLivre(
-        Vetor posicao
-    ) const {
+    bool GerenciadorSimulacao::posicaoLivre(Vetor posicao) const {
 
-        return posicaoValida(posicao)
-            && buscarSerVivo(posicao) == nullptr;
+        return posicaoValida(posicao) && buscarSerVivo(posicao) == nullptr;
 
     }
 
-
-    // BUSCA DE INDIVIDUOS
-
-    SerVivo* GerenciadorSimulacao::buscarSerVivo(
-        Vetor posicao
-    ) {
+    SerVivo* GerenciadorSimulacao::buscarSerVivo(Vetor posicao) {
 
         for (auto& ser : seresVivos) {
-
-            if (ser->estaVivo()
-                && ser->getPosicao() == posicao) {
-
+            if (ser->getPosicao() == posicao) {
                 return ser.get();
-
             }
-
         }
-
         return nullptr;
-
     }
 
-    const SerVivo*
-    GerenciadorSimulacao::buscarSerVivo(
-        Vetor posicao
-    ) const {
-
+    const SerVivo*GerenciadorSimulacao::buscarSerVivo(Vetor posicao) const {
         for (const auto& ser : seresVivos) {
-
-            if (ser->estaVivo()
-                && ser->getPosicao() == posicao) {
-
+            if (ser->getPosicao() == posicao) {
                 return ser.get();
-
             }
-
         }
-
         return nullptr;
-
     }
 
-
-    // INSERCAO DE INDIVIDUOS
-
-    bool GerenciadorSimulacao::adicionarSerVivo(
-        std::unique_ptr<SerVivo> ser
-    ) {
-
-        if (!ser
-            || !ser->estaVivo()
-            || !posicaoLivre(ser->getPosicao())) {
-
+    bool GerenciadorSimulacao::adicionarSerVivo(std::unique_ptr<SerVivo> ser) {
+        if (!ser || ser->getEnergia() <= 0 || !posicaoLivre(ser->getPosicao()))
             return false;
+        auto it = std::find_if(seresVivos.begin(), seresVivos.end(),
+            [&ser](const auto& outro) {
+                return static_cast<int>(outro->getEspecie()) >
+                       static_cast<int>(ser->getEspecie());
+            });
+        seresVivos.insert(it, std::move(ser));
+        return true;
+    }
 
+    bool GerenciadorSimulacao::adicionarSerVivo(std::unique_ptr<SerVivo> ser, const SerVivo& progenitor) {
+        if (!ser || ser->getEnergia() <= 0 || !posicaoLivre(ser->getPosicao())) {
+            return false;
         }
-
-        // Encontrar a posicao correta na lista
-        // de acordo com a ordem das especies.
 
         auto it = std::find_if(
-
             seresVivos.begin(),
             seresVivos.end(),
-
-            [&ser](const auto& atual) {
-
-                return static_cast<int>(
-                    atual->getEspecie()
-                ) > static_cast<int>(
-                    ser->getEspecie()
-                );
-
+            [&progenitor](const auto& elemento) {
+                return elemento.get() == &progenitor;
             }
-
         );
 
-        seresVivos.insert(
-            it,
-            std::move(ser)
-        );
-
-        return true;
-
-    }
-
-    bool GerenciadorSimulacao::adicionarAnimal(
-        Especie especie,
-        Vetor posicao,
-        int energia
-    ) {
-
-        if (especie == Especie::PLANTA) {
-
+        if (it == seresVivos.end()) {
             return false;
-
         }
 
-        return adicionarSerVivo(
-
-            std::make_unique<Animal>(
-                posicao,
-                especie,
-                energia
-            )
-
+        auto inserido = seresVivos.insert(
+            std::next(it),
+            std::move(ser)
         );
+        if (emTurno) recemNascidos.insert(inserido->get());
 
+        return true;
+    }   
+
+    bool GerenciadorSimulacao::adicionarAnimal(Especie especie, Vetor posicao, int energia) {
+        if (especie == Especie::PLANTA) {
+            return false;
+        }
+        return adicionarSerVivo(std::make_unique<Animal>(posicao, especie, energia));
     }
 
-    bool GerenciadorSimulacao::adicionarVegetal(
-        Vetor posicao,
-        int energia
-    ) {
+    bool GerenciadorSimulacao::adicionarVegetal(Vetor posicao, int energia) {
 
-        return adicionarSerVivo(
-
-            std::make_unique<Vegetal>(
-                posicao,
-                energia
-            )
-
-        );
-
+        return adicionarSerVivo(std::make_unique<Vegetal>(posicao, energia));
     }
 
 
-    // REMOCAO
+    bool GerenciadorSimulacao::removerSerVivo(const SerVivo& ser) {
 
-    void GerenciadorSimulacao::removerMortos() {
-
-        seresVivos.remove_if(
-
-            [](const auto& ser) {
-
-                return !ser->estaVivo();
-
+        auto it = std::find_if(
+            seresVivos.begin(),
+            seresVivos.end(),
+        
+            [&ser](const auto& elemento) {
+                return elemento.get() == &ser;
             }
-
         );
-
+    
+        if (it == seresVivos.end()) {
+            return false;
+        }
+    
+        recemNascidos.erase(it->get());
+    
+        if (auto* animal = dynamic_cast<Animal*>(it->get())) {
+            tentaramReproduzir.erase(animal);
+        }
+    
+        seresVivos.erase(it);
+    
+        return true;
     }
 
     void GerenciadorSimulacao::limpar() {
 
-        seresVivos.clear();
         recemNascidos.clear();
         tentaramReproduzir.clear();
+        seresVivos.clear();
+        emTurno = false;
         eventos.clear();
 
         turno = 0;
 
     }
 
-
-    // RENDERIZACAO PROVISORIA
 
     std::string
     GerenciadorSimulacao::renderizarMapa() const {
@@ -311,8 +227,6 @@ namespace Simulacao {
 
     }
 
-    // MOVIMENTACAO E PERCEPCAO
-
     const std::array<Vetor, 8> GerenciadorSimulacao::DIRECOES = {
         Vetor(-1, -1), Vetor(0, -1), Vetor(1, -1),
         Vetor(-1, 0),                Vetor(1, 0),
@@ -344,9 +258,9 @@ namespace Simulacao {
 
     std::vector<SerVivo*> GerenciadorSimulacao::buscarSeresVisiveis(const Animal& animal) {
         std::vector<SerVivo*> visiveis;
-        if (!animal.estaVivo()) return visiveis;
+        if (buscarSerVivo(animal.getPosicao()) != &animal) return visiveis;
         for (auto& ser : seresVivos) {
-            if (ser.get() != &animal && ser->estaVivo() &&
+            if (ser.get() != &animal &&
                 animal.estaNoCampoDeVisao(ser->getPosicao()))
                 visiveis.push_back(ser.get());
         }
@@ -378,7 +292,8 @@ namespace Simulacao {
     }
 
     Animal* GerenciadorSimulacao::buscarParceiroMaisProximo(const Animal& animal) {
-        if (!animal.podeReproduzir()) return nullptr;
+        if (!animal.podeReproduzir() || recemNascidos.count(&animal) ||
+            tentaramReproduzir.count(&animal)) return nullptr;
         Animal* parceiro = nullptr;
         double menor = std::numeric_limits<double>::infinity();
         for (auto* ser : buscarSeresVisiveis(animal)) {
@@ -465,7 +380,7 @@ namespace Simulacao {
     }
 
     bool GerenciadorSimulacao::tentarFuga(Animal& presa, const Animal& predador) {
-        if (!presa.estaVivo() || !predador.podeCacar() || !predador.podeMovimentar() ||
+        if (!predador.podeCacar() || !predador.podeMovimentar() ||
             !presa.ehPredador(predador.getEspecie()) ||
             buscarSerVivo(presa.getPosicao()) != &presa ||
             buscarSerVivo(predador.getPosicao()) != &predador) return false;
@@ -475,7 +390,7 @@ namespace Simulacao {
     }
 
     bool GerenciadorSimulacao::tentarCaptura(Animal& predador, SerVivo& presa) {
-        if (!predador.podeCacar() || !predador.podeMovimentar() || !presa.estaVivo() ||
+        if (!predador.podeCacar() || !predador.podeMovimentar() ||
             !predador.ehPresa(presa.getEspecie()) ||
             buscarSerVivo(predador.getPosicao()) != &predador ||
             buscarSerVivo(presa.getPosicao()) != &presa) return false;
@@ -490,18 +405,18 @@ namespace Simulacao {
         }
         auto descricao = predador.renderizar() + " capturou " + presa.renderizar();
         if (!predador.alimentar(presa)) return false;
-        // A celula ficou livre; a alimentacao nao elimina o movimento disponivel.
-        bool moveu = predador.movimentar(d);
         registrar(descricao);
-        return moveu;
+        if (!removerSerVivo(presa)) return false;
+        return predador.movimentar(d);
     }
 
     bool GerenciadorSimulacao::cacar(Animal& predador) {
         while (predador.podeCacar() && predador.podeMovimentar()) {
             auto* presa = buscarPresaMaisProxima(predador);
             if (!presa) return false;
-            if (!moverEmDirecao(predador, presa->getPosicao())) return false;
-            if (!presa->estaVivo()) return true;
+            const Vetor destino = presa->getPosicao();
+            if (!moverEmDirecao(predador, destino)) return false;
+            if (predador.getPosicao() == destino) return true;
         }
         return false;
     }
@@ -531,8 +446,7 @@ namespace Simulacao {
         std::shuffle(livres.begin(), livres.end(), gerador);
         auto filho = a.reproduzir(b, livres.front());
         auto* ptr = filho.get();
-        if (!adicionarSerVivo(std::move(filho))) return false;
-        if (emTurno) recemNascidos.insert(ptr);
+        if (!adicionarSerVivo(std::move(filho), a)) return false;
         registrar("Nascimento: " + ptr->renderizar());
         return true;
     }
@@ -554,13 +468,14 @@ namespace Simulacao {
         if (livres.empty() || !sortear(vegetal.getTaxaReproducao())) return 0;
         std::shuffle(livres.begin(), livres.end(), gerador);
         int limite = vegetal.calcularQuantidadeSementes(), total = 0;
+        const SerVivo* anterior = &vegetal;
         for (auto pos : livres) {
             if (total >= limite) break;
             auto semente = vegetal.gerarSemente(pos);
             auto* ptr = semente.get();
-            if (adicionarSerVivo(std::move(semente))) {
+            if (adicionarSerVivo(std::move(semente), *anterior)) {
+                anterior = ptr;
                 ++total;
-                if (emTurno) recemNascidos.insert(ptr);
             }
         }
         if (total) registrar("Sementes geradas: " + std::to_string(total));
@@ -568,7 +483,7 @@ namespace Simulacao {
     }
 
     void GerenciadorSimulacao::agirAnimal(Animal& animal) {
-        if (!animal.estaVivo() || animal.estaImobilizado()) return;
+        if (animal.estaImobilizado()) return;
         if (buscarPredadorMaisProximo(animal)) { fugir(animal); return; }
         if (animal.podeReproduzir() && !tentaramReproduzir.count(&animal) &&
             buscarParceiroMaisProximo(animal)) {
@@ -584,23 +499,38 @@ namespace Simulacao {
         emTurno = true;
         recemNascidos.clear();
         tentaramReproduzir.clear();
-        std::vector<SerVivo*> ordem;
-        for (auto& ser : seresVivos) if (ser->estaVivo()) ordem.push_back(ser.get());
-        // Preparar todos antes das acoes: nao reiniciar penalidades ou movimentos no meio do turno.
-        for (auto* ser : ordem) {
-            auto nome = ser->renderizar();
-            ser->atualizar();
-            if (!ser->estaVivo()) registrar("Morte por falta de energia: " + nome);
+        // Preparar todos antes das acoes; remover mortes por fome imediatamente.
+        for (auto it = seresVivos.begin(); it != seresVivos.end();) {
+            auto nome = (*it)->renderizar();
+            if (!(*it)->atualizar()) {
+                registrar("Morte por falta de energia: " + nome);
+                it = seresVivos.erase(it);
+            } else {
+                ++it;
+            }
         }
-        for (auto* ser : ordem) {
-            if (!ser->estaVivo()) continue;
-            if (auto* animal = dynamic_cast<Animal*>(ser)) agirAnimal(*animal);
-            else if (auto* vegetal = dynamic_cast<Vegetal*>(ser)) reproduzirVegetal(*vegetal);
+        // A acao pode apagar outros nos, mas nao o no do individuo ativo.
+        // Avancar somente depois da acao evita guardar iterador de uma presa.
+        for (auto it = seresVivos.begin(); it != seresVivos.end();) {
+            auto* ser = it->get();
+            if (!recemNascidos.count(ser)) {
+                if (auto* animal = dynamic_cast<Animal*>(ser)) agirAnimal(*animal);
+                else if (auto* vegetal = dynamic_cast<Vegetal*>(ser)) reproduzirVegetal(*vegetal);
+            }
+            if (ser->getEnergia() <= 0) {
+                registrar("Morte por falta de energia: " + ser->renderizar());
+                recemNascidos.erase(ser);
+                if (auto* animal = dynamic_cast<Animal*>(ser)) {
+                    tentaramReproduzir.erase(animal);
+                }
+                it = seresVivos.erase(it);
+            } else {
+                ++it;
+            }
         }
         recemNascidos.clear();
         tentaramReproduzir.clear();
         emTurno = false;
-        removerMortos();
     }
 
     std::size_t GerenciadorSimulacao::gerarPopulacaoAleatoria(Especie especie, std::size_t quantidade) {
@@ -618,7 +548,7 @@ namespace Simulacao {
 
     bool GerenciadorSimulacao::todosAnimaisMortos() const {
         for (const auto& ser : seresVivos)
-            if (ser->estaVivo() && dynamic_cast<const Animal*>(ser.get())) return false;
+            if (dynamic_cast<const Animal*>(ser.get())) return false;
         return true;
     }
 
@@ -626,10 +556,10 @@ namespace Simulacao {
         // Quebra: pelo menos uma especie animal presente perdeu todas as suas fontes de alimento.
         for (const auto& ser : seresVivos) {
             auto* animal = dynamic_cast<const Animal*>(ser.get());
-            if (!animal || !animal->estaVivo()) continue;
+            if (!animal) continue;
             bool alimento = false;
             for (const auto& outro : seresVivos)
-                if (outro->estaVivo() && animal->ehPresa(outro->getEspecie())) { alimento = true; break; }
+                if (animal->ehPresa(outro->getEspecie())) { alimento = true; break; }
             if (!alimento) return true;
         }
         return false;
