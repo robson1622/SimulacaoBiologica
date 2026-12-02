@@ -1,0 +1,14 @@
+# Configuracoes iniciais da simulacao biologica
+#
+# Booleanos: 0 = falso, 1 = verdadeiro
+# limiteTurnos = 0 representa execucao sem limite
+# intervaloTurnosMs = intervalo em milissegundos
+
+id;nome;largura;altura;limiteTurnos;raposas;aguias;cobras;galinhas;coelhos;plantas;encerrarPorExtincao;encerrarPorCadeiaQuebrada;modoAutomatico;intervaloTurnosMs
+
+1;Padrao;20;20;100;5;5;5;15;20;50;1;1;0;500
+2;Floresta;50;50;500;10;10;15;50;80;300;1;1;1;250
+3;Teste;10;10;50;1;1;1;5;5;20;1;1;0;1000
+4;Superpopulacao;20;20;200;20;20;20;60;80;200;1;1;1;500
+5;Somente Herbivoros;20;20;100;0;0;0;30;30;100;1;1;0;500
+6;Sem Plantas;20;20;100;5;5;5;15;20;0;1;0;0;500

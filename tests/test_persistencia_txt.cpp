@@ -8,6 +8,7 @@
 
 #include "Persistencia/TXT/AnimalDaoTxt.hpp"
 #include "Persistencia/TXT/VegetalDaoTxt.hpp"
+#include "Persistencia/TXT/PresetDaoTxt.hpp"
 
 using namespace Simulacao;
 using namespace Persistencia;
@@ -175,13 +176,83 @@ void testarVegetalDaoTxt() {
     std::cout << "\nTODOS OS 12 TESTES VEGETAIS PASSARAM!\n";
 }
 
+
+void testarPresetDaoTxt() {
+    std::cout << "\n=== TESTES DE PERSISTENCIA PRESET ===\n\n";
+    const std::string caminho = "data/teste_presets.txt";
+    std::filesystem::remove(caminho);
+    PresetDaoTxt dao(caminho);
+    Preset p;
+    assert(p.validar());
+    assert(p.getQuantidadeTotalSeresVivos() == 100);
+    assert(p.getCapacidadeMapa() == 400);
+    std::cout << "[OK] Preset padrao\n";
+    assert(dao.readList().empty());
+    std::cout << "[OK] Arquivo vazio\n";
+    p.setNome("Floresta de teste");
+    p.setLargura(30); p.setAltura(25); p.setLimiteTurnos(200);
+    p.setQuantidadeRaposas(2); p.setQuantidadeAguias(3);
+    p.setQuantidadeCobras(4); p.setQuantidadeGalinhas(12);
+    p.setQuantidadeCoelhos(18); p.setQuantidadePlantas(80);
+    p.setEncerrarPorExtincao(false); p.setEncerrarPorCadeiaQuebrada(true);
+    p.setModoAutomatico(true); p.setIntervaloTurnosMs(250);
+    assert(dao.save(p)); assert(dao.save(Preset{}));
+    std::cout << "[OK] Salvamento\n";
+    auto r = dao.read(1);
+    assert(r && r->getNome() == p.getNome());
+    assert(r->getLargura() == 30 && r->getAltura() == 25);
+    assert(r->getLimiteTurnos() == 200);
+    assert(r->getQuantidadeRaposas() == 2 && r->getQuantidadeAguias() == 3);
+    assert(r->getQuantidadeCobras() == 4 && r->getQuantidadeGalinhas() == 12);
+    assert(r->getQuantidadeCoelhos() == 18 && r->getQuantidadePlantas() == 80);
+    assert(!r->getEncerrarPorExtincao() && r->getEncerrarPorCadeiaQuebrada());
+    assert(r->getModoAutomatico() && r->getIntervaloTurnosMs() == 250);
+    std::cout << "[OK] Restauracao de todos os atributos\n";
+    assert(dao.readList().size() == 2);
+    std::cout << "[OK] Leitura da lista\n";
+    p.setNome("Atualizado"); p.setLimiteTurnos(0);
+    assert(dao.update(1,p)); r=dao.read(1);
+    assert(r && r->getNome()=="Atualizado" && r->getLimiteTurnos()==0);
+    std::cout << "[OK] Atualizacao\n";
+    assert(dao.remove(1)); assert(!dao.read(1)); assert(dao.readList().size()==1);
+    std::cout << "[OK] Remocao\n";
+    assert(!dao.read(999)); assert(!dao.remove(999)); assert(!dao.update(999,p));
+    std::cout << "[OK] IDs inexistentes\n";
+    PresetDaoTxt novoDao(caminho); r=novoDao.read(2);
+    assert(r && r->getNome()=="Padrao");
+    std::cout << "[OK] Persistencia entre instancias\n";
+    Preset invalido; invalido.setLargura(0); assert(!dao.save(invalido));
+    invalido=Preset{}; invalido.setQuantidadePlantas(401); assert(!dao.save(invalido));
+    invalido=Preset{}; invalido.setQuantidadeCoelhos(-1); assert(!dao.save(invalido));
+    invalido=Preset{}; invalido.setNome("nome;invalido"); assert(!dao.update(2,invalido));
+    assert(dao.readList().size()==1);
+    std::cout << "[OK] Rejeicao de configuracoes invalidas\n";
+    const std::string manual="data/teste_presets_manual.txt";
+    { std::ofstream f(manual); assert(f.is_open());
+      f << "# Preset manual\r\n\r\n7;Manual;10;10;0;1;1;1;5;5;20;1;0;1;250\r\n"; }
+    PresetDaoTxt manualDao(manual); r=manualDao.read(7);
+    assert(r && r->getNome()=="Manual" && r->getQuantidadeTotalSeresVivos()==33);
+    std::cout << "[OK] Arquivo manual com comentarios e CRLF\n";
+    const std::string corrompido="data/teste_presets_corrompido.txt";
+    const std::string linha="1;Invalido;20;20;100;5;5;5;15;20;50;2;1;0;500";
+    { std::ofstream f(corrompido); assert(f.is_open()); f << linha << '\n'; }
+    PresetDaoTxt ruim(corrompido); bool detectou=false;
+    try { ruim.readList(); } catch(const std::runtime_error&) { detectou=true; }
+    assert(detectou && !ruim.save(p));
+    { std::ifstream f(corrompido); std::string l; assert(std::getline(f,l) && l==linha); assert(!std::getline(f,l)); }
+    std::filesystem::remove(corrompido);
+    std::cout << "[OK] Deteccao e preservacao de arquivo corrompido\n";
+    std::cout << "\nTODOS OS 12 TESTES DE PRESETS PASSARAM!\n";
+}
+
 int main() {
     std::cout << std::unitbuf;
     std::filesystem::create_directories("data");
     testarAnimalDaoTxt();
     testarVegetalDaoTxt();
+    testarPresetDaoTxt();
     std::cout << "\n====================================\n"
-              << " TODOS OS 20 TESTES PASSARAM!\n"
+              << " TODOS OS 32 TESTES PASSARAM!\n"
               << "====================================\n";
     return 0;
 }
