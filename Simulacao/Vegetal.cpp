@@ -19,10 +19,10 @@ namespace Simulacao {
             Vetor(0, 0),
             0.30
         ),
-          energiaPorTurno(10),
-          energiaMinimaReproducao(90),
-          energiaPorSemente(30),
-          quantidadeMaximaSementes(2),
+          energiaPorTurno(5),
+          energiaMinimaReproducao(80),
+          energiaPorSemente(40),
+          quantidadeMaximaSementes(1),
           raioDispersao(3) {
     }
 

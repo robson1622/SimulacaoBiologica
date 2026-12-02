@@ -13,30 +13,12 @@
 
 namespace Persistencia {
 
-// ==================================================
-// CONSTRUTOR
-// ==================================================
-
-VegetalDaoTxt::VegetalDaoTxt(
-    const std::string& caminhoArquivo
-)
-    : caminhoArquivo(caminhoArquivo)
-{
+VegetalDaoTxt::VegetalDaoTxt(const std::string& caminhoArquivo): caminhoArquivo(caminhoArquivo){
 }
 
-// ==================================================
-// SERIALIZACAO
-// ==================================================
-
-std::string VegetalDaoTxt::serializar(
-    int id,
-    const Simulacao::Vegetal& vegetal
-) const {
-
+std::string VegetalDaoTxt::serializar(int id, const Simulacao::Vegetal& vegetal) const {
     std::ostringstream linha;
-
     linha.imbue(std::locale::classic());
-
     linha << std::setprecision(
         std::numeric_limits<double>::max_digits10
     );
@@ -56,16 +38,9 @@ std::string VegetalDaoTxt::serializar(
     return linha.str();
 }
 
-// ==================================================
-// DESSERIALIZACAO
-// ==================================================
 
-VegetalDaoTxt::Registro VegetalDaoTxt::desserializar(
-    const std::string& linha
-) const {
-
+VegetalDaoTxt::Registro VegetalDaoTxt::desserializar(const std::string& linha) const {
     std::istringstream entrada(linha);
-
     entrada.imbue(std::locale::classic());
 
     int id;
@@ -80,10 +55,7 @@ VegetalDaoTxt::Registro VegetalDaoTxt::desserializar(
 
     double taxaReproducao;
 
-    char s1, s2, s3, s4, s5;
-    char s6, s7, s8, s9;
-
-    // Extracao dos atributos
+    char s1, s2, s3, s4, s5, s6, s7, s8, s9;
 
     if (!(entrada
         >> id >> s1
@@ -102,8 +74,6 @@ VegetalDaoTxt::Registro VegetalDaoTxt::desserializar(
         );
     }
 
-    // Validacao dos separadores
-
     if (s1 != ';' || s2 != ';' ||
         s3 != ';' || s4 != ';' ||
         s5 != ';' || s6 != ';' ||
@@ -115,18 +85,13 @@ VegetalDaoTxt::Registro VegetalDaoTxt::desserializar(
         );
     }
 
-    // Verifica dados adicionais
-
     entrada >> std::ws;
 
     if (!entrada.eof()) {
-
         throw std::runtime_error(
             "Dados adicionais no registro"
         );
     }
-
-    // Validacao dos atributos
 
     if (id <= 0 ||
         x < 0 ||
@@ -146,73 +111,35 @@ VegetalDaoTxt::Registro VegetalDaoTxt::desserializar(
         );
     }
 
-    // Reconstrucao do objeto
+    auto vegetal = std::make_unique<Simulacao::Vegetal>(Vetor(x, y), energia);
 
-    auto vegetal =
-        std::make_unique<Simulacao::Vegetal>(
-            Vetor(x, y),
-            energia
-        );
-
-    // Validacao dos limites de energia
 
     if (energia > vegetal->getEnergiaMaxima() ||
-        energiaMinimaReproducao >
-            vegetal->getEnergiaMaxima() ||
-        energiaPorSemente >
-            vegetal->getEnergiaMaxima()) {
+        energiaMinimaReproducao > vegetal->getEnergiaMaxima() ||
+        energiaPorSemente > vegetal->getEnergiaMaxima()) {
 
         throw std::runtime_error(
             "Limites de energia invalidos"
         );
     }
 
-    // Restauracao dos atributos
-
-    vegetal->setEnergiaPorTurno(
-        energiaPorTurno
-    );
-
-    vegetal->setEnergiaMinimaReproducao(
-        energiaMinimaReproducao
-    );
-
-    vegetal->setEnergiaPorSemente(
-        energiaPorSemente
-    );
-
-    vegetal->setQuantidadeMaximaSementes(
-        quantidadeMaximaSementes
-    );
-
-    vegetal->setRaioDispersao(
-        raioDispersao
-    );
-
-    vegetal->setTaxaReproducao(
-        taxaReproducao
-    );
+    vegetal->setEnergiaPorTurno(energiaPorTurno);
+    vegetal->setEnergiaMinimaReproducao(energiaMinimaReproducao);
+    vegetal->setEnergiaPorSemente(energiaPorSemente);
+    vegetal->setQuantidadeMaximaSementes(quantidadeMaximaSementes);
+    vegetal->setRaioDispersao(raioDispersao);
+    vegetal->setTaxaReproducao(taxaReproducao);
 
     return {id, std::move(vegetal)};
 }
 
-// ==================================================
-// CARREGAMENTO DOS REGISTROS
-// ==================================================
-
-std::vector<VegetalDaoTxt::Registro>
-VegetalDaoTxt::carregarRegistros() const {
-
+std::vector<VegetalDaoTxt::Registro>VegetalDaoTxt::carregarRegistros() const {
     std::vector<Registro> registros;
-
     std::unordered_set<int> ids;
-
     std::ifstream arquivo(caminhoArquivo);
 
     if (!arquivo.is_open()) {
-
         if (!std::filesystem::exists(caminhoArquivo)) {
-
             return registros;
         }
 
@@ -222,7 +149,6 @@ VegetalDaoTxt::carregarRegistros() const {
     }
 
     std::string linha;
-
     const std::string cabecalho =
         "id;x;y;energia;energiaPorTurno;"
         "energiaMinimaReproducao;energiaPorSemente;"
@@ -232,11 +158,7 @@ VegetalDaoTxt::carregarRegistros() const {
     bool primeiraLinha = true;
 
     while (std::getline(arquivo, linha)) {
-
-        // Compatibilidade com arquivos CRLF
-
         if (!linha.empty() && linha.back() == '\r') {
-
             linha.pop_back();
         }
 
@@ -244,33 +166,23 @@ VegetalDaoTxt::carregarRegistros() const {
             continue;
         }
 
-        // Ignora o cabecalho somente no inicio
-
         if (primeiraLinha) {
-
             primeiraLinha = false;
-
             if (linha == cabecalho) {
                 continue;
             }
         }
 
         auto registro = desserializar(linha);
-
-        // Verifica identificadores duplicados
-
         if (!ids.insert(registro.first).second) {
-
             throw std::runtime_error(
                 "ID duplicado no arquivo"
             );
         }
-
         registros.push_back(std::move(registro));
     }
 
     if (arquivo.bad() || !arquivo.eof()) {
-
         throw std::runtime_error(
             "Erro durante a leitura do arquivo"
         );
@@ -279,22 +191,12 @@ VegetalDaoTxt::carregarRegistros() const {
     return registros;
 }
 
-// ==================================================
-// GRAVACAO DOS REGISTROS
-// ==================================================
 
-bool VegetalDaoTxt::gravarRegistros(
-    const std::vector<Registro>& registros
-) const {
-
+bool VegetalDaoTxt::gravarRegistros(const std::vector<Registro>& registros) const {
     std::filesystem::path caminho(caminhoArquivo);
-
     std::error_code erro;
 
-    // Cria os diretorios necessarios
-
     if (!caminho.parent_path().empty()) {
-
         std::filesystem::create_directories(
             caminho.parent_path(),
             erro
@@ -305,23 +207,16 @@ bool VegetalDaoTxt::gravarRegistros(
         }
     }
 
-    // Cria arquivo temporario
 
-    std::string temporario =
-        caminhoArquivo + ".tmp";
+    std::string temporario = caminhoArquivo + ".tmp";// Cria arquivo temporario
 
-    std::ofstream arquivo(
-        temporario,
-        std::ios::trunc
-    );
+    std::ofstream arquivo(temporario, std::ios::trunc);
 
     if (!arquivo.is_open()) {
-
         return false;
     }
 
     // Escreve o cabecalho
-
     arquivo
         << "id;x;y;energia;energiaPorTurno;"
         << "energiaMinimaReproducao;"
@@ -329,10 +224,8 @@ bool VegetalDaoTxt::gravarRegistros(
         << "quantidadeMaximaSementes;"
         << "raioDispersao;taxaReproducao\n";
 
-    // Escreve os registros
 
     for (const auto& registro : registros) {
-
         arquivo << serializar(
             registro.first,
             *registro.second
@@ -341,59 +234,31 @@ bool VegetalDaoTxt::gravarRegistros(
 
     arquivo.close();
 
-    // Verifica falhas de escrita
-
     if (!arquivo) {
-
         std::filesystem::remove(
             temporario,
             erro
         );
-
         return false;
     }
 
-    // Substitui o arquivo original
-
-    std::filesystem::rename(
-        temporario,
-        caminhoArquivo,
-        erro
-    );
+    std::filesystem::rename( temporario, caminhoArquivo, erro);
 
     if (erro) {
-
-        std::filesystem::remove(
-            temporario,
-            erro
-        );
-
+        std::filesystem::remove(temporario, erro);
         return false;
     }
 
     return true;
 }
 
-// ==================================================
-// GERACAO DE IDENTIFICADOR
-// ==================================================
-
-int VegetalDaoTxt::gerarId(
-    const std::vector<Registro>& registros
-) const {
-
+int VegetalDaoTxt::gerarId(const std::vector<Registro>& registros) const {
     int maiorId = 0;
-
     for (const auto& registro : registros) {
-
-        maiorId = std::max(
-            maiorId,
-            registro.first
-        );
+        maiorId = std::max(maiorId, registro.first);
     }
 
     if (maiorId == std::numeric_limits<int>::max()) {
-
         throw std::overflow_error(
             "Limite de identificadores atingido"
         );
@@ -402,19 +267,11 @@ int VegetalDaoTxt::gerarId(
     return maiorId + 1;
 }
 
-// ==================================================
-// READ - LEITURA INDIVIDUAL
-// ==================================================
-
 std::unique_ptr<Simulacao::Vegetal>
 VegetalDaoTxt::read(int id) {
-
     auto registros = carregarRegistros();
-
     for (auto& registro : registros) {
-
         if (registro.first == id) {
-
             return std::move(registro.second);
         }
     }
@@ -422,20 +279,12 @@ VegetalDaoTxt::read(int id) {
     return nullptr;
 }
 
-// ==================================================
-// READLIST - LEITURA DE TODOS OS VEGETAIS
-// ==================================================
-
 std::list<std::unique_ptr<Simulacao::Vegetal>>
 VegetalDaoTxt::readList() {
-
     auto registros = carregarRegistros();
-
-    std::list<std::unique_ptr<Simulacao::Vegetal>>
-        vegetais;
+    std::list<std::unique_ptr<Simulacao::Vegetal>>vegetais;
 
     for (auto& registro : registros) {
-
         vegetais.push_back(
             std::move(registro.second)
         );
@@ -444,20 +293,10 @@ VegetalDaoTxt::readList() {
     return vegetais;
 }
 
-// ==================================================
-// SAVE - SALVAMENTO DE UM NOVO VEGETAL
-// ==================================================
-
-bool VegetalDaoTxt::save(
-    const Simulacao::Vegetal& vegetal
-) {
-
+bool VegetalDaoTxt::save( const Simulacao::Vegetal& vegetal) {
     try {
-
         auto registros = carregarRegistros();
-
         int id = gerarId(registros);
-
         registros.push_back(
             desserializar(
                 serializar(id, vegetal)
@@ -467,67 +306,40 @@ bool VegetalDaoTxt::save(
         return gravarRegistros(registros);
 
     } catch (const std::exception&) {
-
         return false;
     }
 }
 
-// ==================================================
-// REMOVE - REMOCAO DE UM VEGETAL
-// ==================================================
-
 bool VegetalDaoTxt::remove(int id) {
-
     try {
-
         auto registros = carregarRegistros();
-
         auto it = std::find_if(
             registros.begin(),
             registros.end(),
-
             [id](const Registro& registro) {
-
                 return registro.first == id;
             }
         );
 
         if (it == registros.end()) {
-
             return false;
         }
 
         registros.erase(it);
-
         return gravarRegistros(registros);
 
     } catch (const std::exception&) {
-
         return false;
     }
 }
 
-// ==================================================
-// UPDATE - ATUALIZACAO DE UM VEGETAL
-// ==================================================
 
-bool VegetalDaoTxt::update(
-    int id,
-    const Simulacao::Vegetal& vegetal
-) {
-
+bool VegetalDaoTxt::update(int id, const Simulacao::Vegetal& vegetal) {
     try {
-
         auto registros = carregarRegistros();
-
         for (auto& registro : registros) {
-
             if (registro.first == id) {
-
-                registro = desserializar(
-                    serializar(id, vegetal)
-                );
-
+                registro = desserializar(serializar(id, vegetal));
                 return gravarRegistros(registros);
             }
         }
@@ -535,9 +347,8 @@ bool VegetalDaoTxt::update(
         return false;
 
     } catch (const std::exception&) {
-
         return false;
     }
 }
 
-} // namespace Persistencia
+}

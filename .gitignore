@@ -15,3 +15,29 @@ cmake_install.cmake
 # Arquivos temporarios
 *.tmp
 *.swp/simulador_teste
+/teste_persistencia_txt
+/data/teste_*.txt
+/data/*.tmp
+
+# Executaveis
+/simulador
+/simulador_debug
+/simulador_teste
+/teste_persistencia_txt
+/teste_persistencia_sql
+/teste_gerenciador_persistencia
+
+# Arquivos de compilacao
+/build/
+*.o
+*.out
+
+# Arquivos temporarios
+*.tmp
+
+# Dados gerados pela simulacao
+/data/animais.txt
+/data/vegetais.txt
+/data/eventos.txt
+/data/simulacoes/
+/data/teste_*
