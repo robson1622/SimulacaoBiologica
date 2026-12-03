@@ -3,10 +3,14 @@
 namespace Renderizacao {
 
     Renderizavel::Renderizavel(Vetor posicao, Tipo tipo)
-        : posicao(posicao), tipo(tipo) {
+        : id(proximoId++), representacao(std::move(_representacao)),
+          posicao(_posicao), registrado(salvar) {
+        if (registrado) listaRenderizaveis.push_back(this);
+          
     }
-
-    Renderizavel::~Renderizavel() = default;
+    Renderizavel::~Renderizavel(){
+        if (registrado) listaRenderizaveis.remove(this);
+    }
 
     Vetor Renderizavel::getPosicao() const {
         return posicao;
