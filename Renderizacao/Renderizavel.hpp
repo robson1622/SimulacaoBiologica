@@ -12,7 +12,7 @@ namespace Renderizacao {
 
     protected:
         uint32_t id;
-        std::string representacao;
+        std::string emoji;
         Vetor posicao;
         Tipo tipo;
         bool registrado;
@@ -21,7 +21,7 @@ namespace Renderizacao {
         inline static uint32_t proximoId = 0;
     public:
 
-        Renderizavel(Vetor posicao, Tipo tipo);
+        Renderizavel(std::string emoji, Vetor posicao, Tipo tipo);
 
         ~Renderizavel();
 

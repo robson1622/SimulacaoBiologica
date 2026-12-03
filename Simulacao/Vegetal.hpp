@@ -28,7 +28,7 @@ namespace Simulacao {
             int energiaInicial = 20
         );
 
-        ~Vegetal() override;
+        ~Vegetal() ;
 
         int getEnergiaPorTurno() const;
 

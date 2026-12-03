@@ -2,9 +2,9 @@
 
 namespace Renderizacao {
 
-    Renderizavel::Renderizavel(Vetor posicao, Tipo tipo)
-        : id(proximoId++), representacao(std::move(_representacao)),
-          posicao(_posicao), registrado(salvar) {
+    Renderizavel::Renderizavel(std::string _emoji, Vetor posicao, Tipo tipo)
+        : id(proximoId++), emoji(_emoji),
+          posicao(posicao), registrado(true), tipo(tipo) {
         if (registrado) listaRenderizaveis.push_back(this);
           
     }
