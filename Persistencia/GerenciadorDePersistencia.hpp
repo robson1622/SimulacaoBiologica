@@ -2,6 +2,7 @@
 #define GERENCIADOR_DE_PERSISTENCIA_HPP
 
 #include "AnimalDao.hpp"
+#include "SQL/BancoDeDados.hpp"
 #include "VegetalDao.hpp"
 #include "PresetDao.hpp"
 #include "EventoDao.hpp"
@@ -15,6 +16,7 @@
 #include <string>
 
 namespace Persistencia {
+enum class FormatoPersistencia { TXT, SQL };
 
 class GerenciadorDePersistencia {
 
@@ -26,6 +28,7 @@ private:
 
     const Preset* preset;
 
+    std::unique_ptr<BancoDeDados> banco;
     std::unique_ptr<AnimalDao> aDao;
     std::unique_ptr<VegetalDao> vDao;
     std::unique_ptr<PresetDao> pDao;
@@ -40,7 +43,8 @@ public:
 
         const Preset* preset,
 
-        const std::string& diretorio = "data"
+        const std::string& diretorio = "data",
+        FormatoPersistencia formato = FormatoPersistencia::TXT
     );
 
     ~GerenciadorDePersistencia();

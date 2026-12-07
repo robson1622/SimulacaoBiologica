@@ -1,7 +1,7 @@
 #include "Simulacao/GerenciadorSimulacao.hpp"
 #include "Simulacao/Especie.hpp"
 #include "Persistencia/GerenciadorDePersistencia.hpp"
-#include "Persistencia/TXT/PresetDaoTxt.hpp"
+
 #include "Preset.hpp"
 
 #include <iostream>
@@ -62,14 +62,55 @@ int lerInteiro() {
 }
 
 // ==================================================
+// SELECAO DO FORMATO DE PERSISTENCIA
+// ==================================================
+
+FormatoPersistencia selecionarFormato() {
+
+    std::cout << "\n====================================\n";
+    std::cout << "       SIMULACAO BIOLOGICA\n";
+    std::cout << "====================================\n\n";
+
+    std::cout << "FORMATO DE PERSISTENCIA\n\n";
+    std::cout << "[1] Arquivos TXT\n";
+    std::cout << "[2] Banco de dados SQLite\n";
+
+    while (true) {
+
+        std::cout << "\nSelecione: ";
+
+        int opcao = lerInteiro();
+
+        if (opcao == 1) {
+            return FormatoPersistencia::TXT;
+        }
+
+        if (opcao == 2) {
+            return FormatoPersistencia::SQL;
+        }
+
+        std::cout << "Opcao invalida.\n";
+    }
+}
+
+// ==================================================
 // SELECAO DO PRESET
 // ==================================================
 
-std::unique_ptr<Preset> selecionarPreset() {
+std::unique_ptr<Preset> selecionarPreset(
+    FormatoPersistencia formato
+) {
 
-    PresetDaoTxt dao("data/presets.txt");
+    std::filesystem::create_directories("data");
 
-    auto presets = dao.readList();
+    GerenciadorDePersistencia dao(
+        nullptr,
+        nullptr,
+        "data",
+        formato
+    );
+
+    auto presets = dao.carregarPresets();
 
     // Cria um preset caso o arquivo esteja vazio.
 
@@ -77,13 +118,13 @@ std::unique_ptr<Preset> selecionarPreset() {
 
         Preset padrao;
 
-        if (!dao.save(padrao)) {
+        if (!dao.salvarPreset(padrao)) {
             throw std::runtime_error(
                 "Nao foi possivel criar o preset padrao"
             );
         }
 
-        presets = dao.readList();
+        presets = dao.carregarPresets();
     }
 
     std::vector<std::unique_ptr<Preset>> opcoes;
@@ -491,7 +532,8 @@ void exibirUltimosEventos(
 void exibirResumoFinal(
     GerenciadorDePersistencia& persistencia,
     const std::string& diretorio,
-    const std::string& motivo
+    const std::string& motivo,
+    FormatoPersistencia formato
 ) {
 
     auto animais = persistencia.carregarAnimais();
@@ -507,7 +549,13 @@ void exibirResumoFinal(
 
     std::cout << "Motivo: " << motivo << "\n\n";
 
-    std::cout << "REGISTROS RECUPERADOS DO TXT\n\n";
+    std::cout << "Formato: "
+              << (formato == FormatoPersistencia::SQL
+                    ? "SQLite"
+                    : "TXT")
+              << "\n\n";
+
+    std::cout << "REGISTROS RECUPERADOS\n\n";
 
     std::cout
         << "Animais: " << animais.size() << '\n'
@@ -517,11 +565,19 @@ void exibirResumoFinal(
 
     std::cout << "\nArquivos gerados em:\n";
 
-    std::cout
-        << diretorio << "/animais.txt\n"
-        << diretorio << "/vegetais.txt\n"
-        << diretorio << "/presets.txt\n"
-        << diretorio << "/eventos.txt\n";
+    if (formato == FormatoPersistencia::SQL) {
+
+        std::cout << diretorio
+                  << "/simulacao.db\n";
+
+    } else {
+
+        std::cout
+            << diretorio << "/animais.txt\n"
+            << diretorio << "/vegetais.txt\n"
+            << diretorio << "/presets.txt\n"
+            << diretorio << "/eventos.txt\n";
+    }
 
     std::cout << "\nSimulacao finalizada com sucesso.\n";
 }
@@ -536,7 +592,10 @@ int main() {
 
         // 1. Carrega a configuracao inicial.
 
-        auto preset = selecionarPreset();
+        FormatoPersistencia formato =
+            selecionarFormato();
+
+        auto preset = selecionarPreset(formato);
 
         if (!preset) {
             return 0;
@@ -576,7 +635,8 @@ int main() {
         GerenciadorDePersistencia persistencia(
             &simulacao.getSeresVivos(),
             preset.get(),
-            diretorio
+            diretorio,
+            formato
         );
 
         // 4. Registra o inicio da simulacao.
@@ -708,7 +768,8 @@ int main() {
         exibirResumoFinal(
             persistencia,
             diretorio,
-            motivo
+            motivo,
+            formato
         );
 
         return 0;

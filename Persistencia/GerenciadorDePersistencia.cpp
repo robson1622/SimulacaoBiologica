@@ -1,4 +1,8 @@
 #include "GerenciadorDePersistencia.hpp"
+#include "SQL/AnimalDaoSql.hpp"
+#include "SQL/VegetalDaoSql.hpp"
+#include "SQL/PresetDaoSql.hpp"
+#include "SQL/EventoDaoSql.hpp"
 
 #include "TXT/AnimalDaoTxt.hpp"
 #include "TXT/VegetalDaoTxt.hpp"
@@ -13,12 +17,20 @@ namespace Persistencia {
 GerenciadorDePersistencia::GerenciadorDePersistencia(
     const std::list<std::unique_ptr<Simulacao::SerVivo>>* listaSeresVivos,
     const Preset* preset,
-    const std::string& diretorio
+    const std::string& diretorio, FormatoPersistencia formato
 )
     : listaSeresVivos(listaSeresVivos),
       preset(preset)
 {
     std::filesystem::path caminho(diretorio);
+    if (formato == FormatoPersistencia::SQL) {
+        banco = std::make_unique<BancoDeDados>((caminho / "simulacao.db").string());
+        aDao = std::make_unique<AnimalDaoSql>(*banco);
+        vDao = std::make_unique<VegetalDaoSql>(*banco);
+        pDao = std::make_unique<PresetDaoSql>(*banco);
+        eDao = std::make_unique<EventoDaoSql>(*banco);
+        return;
+    }
     aDao = std::make_unique<AnimalDaoTxt>(
         (caminho / "animais.txt").string()
     );
