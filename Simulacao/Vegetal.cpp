@@ -17,7 +17,7 @@ namespace Simulacao {
             energiaInicial,
             100,
             Vetor(0, 0),
-            0.30
+            0.03
         ),
           energiaPorTurno(5),
           energiaMinimaReproducao(80),

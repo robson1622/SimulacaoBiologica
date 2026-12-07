@@ -1,57 +1,52 @@
 #ifndef PAINEL_DE_MENU_H
 #define PAINEL_DE_MENU_H
 
-#include <cstdint>
-#include <filesystem>
+#include "../Preset.hpp"
+#include "../Persistencia/ModelosPersistencia.hpp"
+
+#include <cstddef>
 #include <string>
 #include <vector>
 
-#include "Painel.h"
-#include "../Preset.hpp"
-#include "../Persistencia/PresetDAO.hpp"
-
 namespace Paineis {
 
-// Navegacao:
-//   Menu principal
-//   |- Nova Simulacao
-//   |   |- Tamanho da janela (quadrado)
-//   |   |- Configuracao de Preset (seres, iteracoes, cadeia, salvar)
-//   |   '- Iniciar simulacao
-//   |- Carregar Preset  -> nome do arquivo
-//   |- Visualizar Logs  -> lista -> visualiza no terminal
-//   '- Sair
-// ESC volta um nivel (no menu principal, sai).
-class PainelDeMenu : public Painel {
+void limparTela();
+void dimenssionarTela(int largura, int altura);
+
+// Camada de apresentacao/entrada dos menus. Nao acessa DAOs diretamente:
+// recebe os dados preparados por GerenciadorDePaineis/GerenciadorDePersistencia.
+class PainelDeMenu {
 public:
-    enum class Acao { NENHUMA, INICIAR_SIMULACAO, CARREGAR_PRESET, SAIR };
+    int mostrarMenuPrincipal();
+    int mostrarMenuOrigemPreset();
 
-    PainelDeMenu(uint32_t largura, uint32_t altura);
+    void configurarPreset(Preset& preset);
+    bool confirmarPreset(Preset& preset);
 
-    void executar(Preset& preset) override;
+    // Retorna uma opcao de 1 a N; zero cancela/volta.
+    int selecionarItem(const std::string& titulo,
+                       const std::vector<std::string>& itens);
+    int selecionarExecucao(const std::vector<Persistencia::ResumoExecucao>& execucoes);
 
-    Acao getUltimaAcao() const;
-    void setMensagem(const std::string& m);
+    void exibirCatalogos(const std::vector<std::string>& presetsTxt,
+                         const std::vector<std::string>& presetsSqlite,
+                         const std::vector<Persistencia::ResumoExecucao>& execucoes);
+    void exibirDetalhes(const Persistencia::DetalhesExecucao& detalhes);
+    void exibirLogs(const std::vector<std::string>& eventos);
+    void exibirResumoFinal(const std::string& motivo,
+                           const std::string& diretorio,
+                           int idExecucao,
+                           std::size_t animais,
+                           std::size_t vegetais,
+                           std::size_t eventos);
+    void aguardarEnter(const std::string& mensagem = "Pressione ENTER para continuar.");
 
-private:
-    static constexpr int VOLTAR = -1;
-    static constexpr const char* DIR_LOGS = "logs";
-
-    Acao ultimaAcao = Acao::NENHUMA;
-    std::string mensagem;
-    PresetDAOTxt presetDAO;
-
-    int escolher(const std::string& titulo, const std::vector<std::string>& itens, int sel);
-
-    static std::string lerLinha(const std::string& prompt);
-    void editarInteiro(const std::string& rotulo, int& valor, int min, int max);
-
-    bool menuNovaSimulacao(Preset& p);
-    void menuPreset(Preset& p);
-    bool pedirNomePreset(Preset& p);
-    void menuLogs();
-    void visualizarLog(const std::filesystem::path& caminho);
+    static int lerInteiro(const std::string& mensagem, int valorPadrao);
+    static std::string lerTexto(const std::string& mensagem,
+                                const std::string& valorPadrao);
+    static bool lerBooleano(const std::string& mensagem, bool valorPadrao);
 };
 
 } // namespace Paineis
+
 #endif

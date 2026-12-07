@@ -1,277 +1,359 @@
 #include "PainelDeMenu.h"
 
-#include <algorithm>
-#include <fstream>
-#include <iostream>
+#include "../Simulacao/Especie.hpp"
 
-#include "Terminal.h"
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <iostream>
+#include <limits>
+#include <random>
+#include <sstream>
+#include <stdexcept>
 
 namespace Paineis {
 
-// Definições de membros static constexpr (necessárias em C++14; em C++17
-// são inline, mas mantê-las aqui é inofensivo e portável).
-constexpr int PainelDeMenu::VOLTAR;
-constexpr const char* PainelDeMenu::DIR_LOGS;
+void limparTela() {
+    std::cout << "\033[2J\033[H\033[3J" << std::flush;
+}
 
-PainelDeMenu::PainelDeMenu(uint32_t largura, uint32_t altura)
-    : Painel(largura, altura) {}
+void dimenssionarTela(int largura, int altura) {
+    if (largura > 0 && altura > 0)
+        std::cout << "\033[8;" << altura << ';' << largura << 't' << std::flush;
+}
 
-void PainelDeMenu::executar(Preset& preset) {
-    ultimaAcao = Acao::NENHUMA;
-    int sel = 0;
-    while (ultimaAcao == Acao::NENHUMA) {
-        sel = escolher("MENU",
-                       {"Nova Simulacao", "Carregar Preset",
-                        "Visualizar Logs", "Sair"},
-                       sel);
-        switch (sel) {
-            case 0:
-                if (menuNovaSimulacao(preset))
-                    ultimaAcao = Acao::INICIAR_SIMULACAO;
-                break;
-            case 1:
-                if (pedirNomePreset(preset))
-                    ultimaAcao = Acao::CARREGAR_PRESET;
-                break;
-            case 2:
-                menuLogs();
-                break;
-            default:
-                ultimaAcao = Acao::SAIR;   // "Sair" ou ESC
-                break;
+int PainelDeMenu::lerInteiro(const std::string& mensagem, int valorPadrao) {
+    while (true) {
+        std::cout << mensagem << " [" << valorPadrao << "]: ";
+        std::string entrada;
+        if (!std::getline(std::cin, entrada))
+            throw std::runtime_error("Entrada encerrada pelo usuario");
+        if (entrada.empty()) return valorPadrao;
+
+        try {
+            std::size_t consumidos = 0;
+            const int valor = std::stoi(entrada, &consumidos);
+            while (consumidos < entrada.size() &&
+                   std::isspace(static_cast<unsigned char>(entrada[consumidos]))) ++consumidos;
+            if (consumidos == entrada.size()) return valor;
+        } catch (const std::exception&) {
+            // Repete a pergunta para entradas nao numericas.
         }
+        std::cout << "Valor invalido. Digite um numero inteiro.\n";
     }
 }
 
-PainelDeMenu::Acao PainelDeMenu::getUltimaAcao() const {
-    return ultimaAcao;
+std::string PainelDeMenu::lerTexto(const std::string& mensagem,
+                                   const std::string& valorPadrao) {
+    std::cout << mensagem << " [" << valorPadrao << "]: ";
+    std::string entrada;
+    if (!std::getline(std::cin, entrada))
+        throw std::runtime_error("Entrada encerrada pelo usuario");
+    return entrada.empty() ? valorPadrao : entrada;
 }
 
-void PainelDeMenu::setMensagem(const std::string& m) {
-    mensagem = m;
-}
-
-// Desenha uma lista, navega com setas/W/S. Devolve o indice ou VOLTAR (ESC).
-int PainelDeMenu::escolher(const std::string& titulo,
-                           const std::vector<std::string>& itens, int sel) {
-    const int total = static_cast<int>(itens.size());
+bool PainelDeMenu::lerBooleano(const std::string& mensagem, bool valorPadrao) {
     while (true) {
-        Terminal::limparTela();
-        std::cout << "==== " << titulo << " ====\n\n";
+        std::cout << mensagem << " [" << (valorPadrao ? "S/n" : "s/N") << "]: ";
+        std::string entrada;
+        if (!std::getline(std::cin, entrada))
+            throw std::runtime_error("Entrada encerrada pelo usuario");
+        if (entrada.empty()) return valorPadrao;
+        if (entrada == "s" || entrada == "S" || entrada == "1") return true;
+        if (entrada == "n" || entrada == "N" || entrada == "0") return false;
+        std::cout << "Resposta invalida. Digite S ou N.\n";
+    }
+}
+
+int PainelDeMenu::mostrarMenuPrincipal() {
+    limparTela();
+    std::cout << "========================================\n"
+              << "          SIMULACAO BIOLOGICA\n"
+              << "========================================\n\n"
+              << "1. Configurar novo preset\n"
+              << "2. Carregar preset salvo (TXT ou SQLite)\n"
+              << "3. Listar presets e consultar simulacoes realizadas\n"
+              << "0. Sair\n\n";
+    return lerInteiro("Opcao", 1);
+}
+
+int PainelDeMenu::mostrarMenuOrigemPreset() {
+    std::cout << "\nORIGEM DO PRESET\n"
+              << "1. Catalogo TXT (data/presets.txt)\n"
+              << "2. Banco SQLite (data/simulacoes.db)\n"
+              << "0. Voltar\n";
+    return lerInteiro("Opcao", 1);
+}
+
+void PainelDeMenu::configurarPreset(Preset& preset) {
+    using Simulacao::Especie;
+    std::cout << "\nCONFIGURACAO DO PRESET\n"
+              << "Pressione ENTER para manter o valor entre colchetes.\n\n";
+    preset.setNome(lerTexto("Nome do preset", preset.getNome()));
+
+    int modoDimensoes = lerInteiro(
+        "Dimensoes: 1=manual, 2=sorteio ate um limite", 1);
+    while (modoDimensoes != 1 && modoDimensoes != 2)
+        modoDimensoes = lerInteiro("Escolha 1 ou 2", 1);
+
+    if (modoDimensoes == 1) {
+        preset.setLargura(lerInteiro("Largura", preset.getLargura()));
+        preset.setAltura(lerInteiro("Altura", preset.getAltura()));
+    } else {
+        int limite = lerInteiro("Dimensao maxima (largura e altura)", 100);
+        while (limite <= 0 || limite > 10000) {
+            std::cout << "Informe um limite entre 1 e 10000.\n";
+            limite = lerInteiro("Dimensao maxima", 100);
+        }
+        std::mt19937 gerador(std::random_device{}());
+        std::uniform_int_distribution<int> distribuicao(1, limite);
+        preset.setLargura(distribuicao(gerador));
+        preset.setAltura(distribuicao(gerador));
+        std::cout << "Dimensoes sorteadas: " << preset.getLargura()
+                  << 'x' << preset.getAltura() << '\n';
+    }
+
+    preset.setLimiteTurnos(lerInteiro(
+        "Limite de turnos (0 = sem limite)", preset.getLimiteTurnos()));
+
+    int modoPopulacao = lerInteiro(
+        "Populacao: 1=quantidades manuais, 2=sortear distribuicao", 1);
+    while (modoPopulacao != 1 && modoPopulacao != 2)
+        modoPopulacao = lerInteiro("Escolha 1 ou 2", 1);
+
+    if (modoPopulacao == 1) {
+        preset.setQuantidadeRaposas(lerInteiro("Quantidade de raposas", preset.getQuantidadeRaposas()));
+        preset.setQuantidadeAguias(lerInteiro("Quantidade de aguias", preset.getQuantidadeAguias()));
+        preset.setQuantidadeCobras(lerInteiro("Quantidade de cobras", preset.getQuantidadeCobras()));
+        preset.setQuantidadeGalinhas(lerInteiro("Quantidade de galinhas", preset.getQuantidadeGalinhas()));
+        preset.setQuantidadeCoelhos(lerInteiro("Quantidade de coelhos", preset.getQuantidadeCoelhos()));
+        preset.setQuantidadePlantas(lerInteiro("Quantidade de plantas", preset.getQuantidadePlantas()));
+    } else {
+        const long long capacidade = preset.getCapacidadeMapa();
+        const int maximoSeguro = static_cast<int>(std::min<long long>(capacidade, 1000000));
+        int maximo = lerInteiro("Limite maximo total de individuos a sortear", maximoSeguro);
+        while (maximo < 0 || maximo > maximoSeguro) {
+            std::cout << "Informe um valor entre 0 e " << maximoSeguro << ".\n";
+            maximo = lerInteiro("Limite maximo total", maximoSeguro);
+        }
+        std::mt19937 gerador(std::random_device{}());
+        std::uniform_int_distribution<int> totalDist(0, maximo);
+        std::uniform_int_distribution<int> especieDist(0, 5);
+        std::array<int, 6> quantidades{};
+        const int total = totalDist(gerador);
         for (int i = 0; i < total; ++i)
-            std::cout << (i == sel ? ">> " : "   ") << itens[i] << "\n";
-        if (!mensagem.empty()) std::cout << "\n* " << mensagem << "\n";
-        std::cout << "\nSetas (ou W/S) + Enter | ESC volta\n" << std::flush;
+            ++quantidades[static_cast<std::size_t>(especieDist(gerador))];
 
-        auto tecla = Terminal::lerTecla();
-        mensagem.clear();
-        switch (tecla) {
-            case Terminal::Tecla::CIMA:
-                sel = (sel - 1 + total) % total;
-                break;
-            case Terminal::Tecla::BAIXO:
-                sel = (sel + 1) % total;
-                break;
-            case Terminal::Tecla::ENTER:
-                return sel;
-            case Terminal::Tecla::ESC:
-                return VOLTAR;
-            default:
-                break;
-        }
+        preset.setQuantidadeRaposas(quantidades[static_cast<std::size_t>(Especie::RAPOSA)]);
+        preset.setQuantidadeAguias(quantidades[static_cast<std::size_t>(Especie::AGUIA)]);
+        preset.setQuantidadeCobras(quantidades[static_cast<std::size_t>(Especie::COBRA)]);
+        preset.setQuantidadeGalinhas(quantidades[static_cast<std::size_t>(Especie::GALINHA)]);
+        preset.setQuantidadeCoelhos(quantidades[static_cast<std::size_t>(Especie::COELHO)]);
+        preset.setQuantidadePlantas(quantidades[static_cast<std::size_t>(Especie::PLANTA)]);
+        std::cout << "Distribuicao sorteada (" << total << " individuos):\n"
+                  << "Raposas: " << preset.getQuantidadeRaposas()
+                  << " | Aguias: " << preset.getQuantidadeAguias()
+                  << " | Cobras: " << preset.getQuantidadeCobras()
+                  << " | Galinhas: " << preset.getQuantidadeGalinhas()
+                  << " | Coelhos: " << preset.getQuantidadeCoelhos()
+                  << " | Plantas: " << preset.getQuantidadePlantas() << '\n';
     }
+
+    preset.setEncerrarPorExtincao(lerBooleano(
+        "Encerrar quando todos os animais morrerem?", preset.getEncerrarPorExtincao()));
+    preset.setEncerrarPorCadeiaQuebrada(lerBooleano(
+        "Encerrar quando a cadeia alimentar quebrar?", preset.getEncerrarPorCadeiaQuebrada()));
+    preset.setModoAutomatico(lerBooleano(
+        "Executar automaticamente?", preset.getModoAutomatico()));
+    preset.setIntervaloTurnosMs(lerInteiro(
+        "Intervalo entre turnos automaticos (ms)", preset.getIntervaloTurnosMs()));
 }
 
-std::string PainelDeMenu::lerLinha(const std::string& prompt) {
-    std::cout << prompt << std::flush;
-    std::string s;
-    if (!std::getline(std::cin, s)) return "";
-    return s;
-}
-
-void PainelDeMenu::editarInteiro(const std::string& rotulo, int& valor,
-                                 int min, int max) {
-    Terminal::limparTela();
-    std::cout << rotulo << " [" << min << ".." << max
-              << "] (atual: " << valor << ", vazio mantem)\n";
-    std::string s = lerLinha("> ");
-    if (s.empty()) return;
-    try {
-        size_t pos = 0;
-        int v = std::stoi(s, &pos);
-        if (pos != s.size()) throw std::invalid_argument("lixo");
-        if (v < min || v > max) {
-            mensagem = "Valor fora do intervalo.";
-            return;
-        }
-        valor = v;
-    } catch (...) {
-        mensagem = "Valor invalido.";
-    }
-}
-
-// ---- Nova Simulacao -----------------------------------------------------
-bool PainelDeMenu::menuNovaSimulacao(Preset& p) {
-    int sel = 0;
+bool PainelDeMenu::confirmarPreset(Preset& preset) {
     while (true) {
-        sel = escolher("NOVA SIMULACAO",
-                       {"Tamanho da janela: " + std::to_string(p.tamanhoJanela) +
-                            " x " + std::to_string(p.tamanhoJanela),
-                        "Configuracao de Preset >",
-                        "Iniciar simulacao",
-                        "Voltar"},
-                       sel);
-        switch (sel) {
-            case 0:
-                editarInteiro("Tamanho da janela (lado do quadrado)",
-                              p.tamanhoJanela, Preset::JANELA_MIN,
-                              Preset::JANELA_MAX);
-                break;
-            case 1:
-                menuPreset(p);
-                break;
-            case 2: {
-                std::string erro;
-                if (p.validar(erro)) return true;
-                mensagem = erro;
-                break;
-            }
-            default:
-                return false;   // "Voltar" ou ESC
+        limparTela();
+        std::cout << "========================================\n"
+                  << "         CONFIGURACAO DO PRESET\n"
+                  << "========================================\n\n"
+                  << "Nome: " << preset.getNome() << '\n'
+                  << "Mapa: " << preset.getLargura() << 'x' << preset.getAltura() << '\n'
+                  << "Animais: " << preset.getQuantidadeTotalAnimais()
+                  << " / " << preset.getCapacidadeMapa() << '\n'
+                  << "Plantas: " << preset.getQuantidadePlantas()
+                  << " / " << preset.getCapacidadeMapa() << '\n'
+                  << "Raposas: " << preset.getQuantidadeRaposas()
+                  << " | Aguias: " << preset.getQuantidadeAguias()
+                  << " | Cobras: " << preset.getQuantidadeCobras() << '\n'
+                  << "Galinhas: " << preset.getQuantidadeGalinhas()
+                  << " | Coelhos: " << preset.getQuantidadeCoelhos() << '\n'
+                  << "Limite de turnos: " << (preset.getLimiteTurnos() == 0
+                      ? "sem limite" : std::to_string(preset.getLimiteTurnos())) << '\n'
+                  << "Modo automatico: " << (preset.getModoAutomatico() ? "sim" : "nao")
+                  << " | Intervalo: " << preset.getIntervaloTurnosMs() << " ms\n"
+                  << "Encerrar por extincao: " << (preset.getEncerrarPorExtincao() ? "sim" : "nao") << '\n'
+                  << "Encerrar por cadeia quebrada: " << (preset.getEncerrarPorCadeiaQuebrada() ? "sim" : "nao") << "\n\n";
+
+        if (!preset.validar()) {
+            std::cout << "Preset invalido: revise dimensoes, quantidades, limite e intervalo.\n\n";
         }
-    }
-}
-
-void PainelDeMenu::menuPreset(Preset& p) {
-    int sel = 0;
-    while (true) {
-        sel = escolher("CONFIGURACAO DE PRESET",
-                       {"Quantidade de seres vivos: " +
-                            std::to_string(p.quantidadeSeres),
-                        "Numero maximo de iteracoes: " +
-                            std::to_string(p.quantidadeIteracoes),
-                        std::string("Parar se uma cadeia quebrar: ") +
-                            (p.pararSeCadeiaQuebrar ? "[x]" : "[ ]"),
-                        std::string("Parar se todos os animais morrerem: "
-                                    "[x] (sempre ativo)"),
-                        "Salvar preset em arquivo",
-                        "Voltar"},
-                       sel);
-        switch (sel) {
-            case 0:
-                editarInteiro("Quantidade de seres vivos", p.quantidadeSeres, 1,
-                              p.tamanhoJanela * p.tamanhoJanela);
-                break;
-            case 1:
-                editarInteiro("Numero maximo de iteracoes",
-                              p.quantidadeIteracoes, 1, Preset::ITERACOES_MAX);
-                break;
-            case 2:
-                p.pararSeCadeiaQuebrar = !p.pararSeCadeiaQuebrar;
-                break;
-            case 3:
-                mensagem = "Esta regra esta sempre ativa.";
-                break;
-            case 4: {
-                Terminal::limparTela();
-                std::string nome = lerLinha(
-                    "Nome do arquivo para salvar (vazio cancela): ");
-                if (nome.empty()) break;
-                std::string erro;
-                mensagem = presetDAO.salvar(nome, p, erro)
-                               ? "Preset salvo em presets/."
-                               : "Erro: " + erro;
-                break;
-            }
-            default:
-                return;
+        std::cout << "1. Iniciar simulacao\n2. Editar preset\n0. Voltar ao menu\n";
+        const int opcao = lerInteiro("Opcao", 1);
+        if (opcao == 0) return false;
+        if (opcao == 2) {
+            configurarPreset(preset);
+            continue;
         }
+        if (opcao == 1 && preset.validar()) return true;
+        std::cout << "Nao e possivel iniciar: preset invalido ou opcao desconhecida.\n";
+        aguardarEnter();
     }
 }
 
-// ---- Carregar Preset ----------------------------------------------------
-// So coleta o nome; quem carrega de fato e o GerenciadorDePaineis
-// (estado CARREGANDO_PRESET).
-bool PainelDeMenu::pedirNomePreset(Preset& p) {
-    namespace fs = std::filesystem;
-    Terminal::limparTela();
-    std::cout << "==== CARREGAR PRESET ====\n\n";
-    std::error_code ec;
-    if (fs::is_directory("presets", ec)) {
-        std::cout << "Presets em presets/:\n";
-        std::vector<std::string> nomes;
-        for (auto& e : fs::directory_iterator("presets", ec))
-            if (e.is_regular_file(ec)) nomes.push_back(e.path().filename().string());
-        std::sort(nomes.begin(), nomes.end());
-        for (auto& n : nomes) std::cout << "  " << n << "\n";
-        std::cout << "\n";
+int PainelDeMenu::selecionarItem(const std::string& titulo,
+                                 const std::vector<std::string>& itens) {
+    limparTela();
+    std::cout << titulo << "\n\n";
+    if (itens.empty()) {
+        std::cout << "Nenhum item disponivel.\n";
+        aguardarEnter();
+        return 0;
     }
-    std::string nome = lerLinha("Nome do arquivo (vazio volta): ");
-    if (nome.empty()) return false;
-    p.nomePreset = nome;
-    return true;
+    for (std::size_t i = 0; i < itens.size(); ++i)
+        std::cout << '[' << (i + 1) << "] " << itens[i] << '\n';
+    std::cout << "[0] Voltar\n";
+    int escolha = lerInteiro("Selecione", 1);
+    while (escolha < 0 || static_cast<std::size_t>(escolha) > itens.size())
+        escolha = lerInteiro("Opcao fora da lista", 0);
+    return escolha;
 }
 
-// ---- Logs ---------------------------------------------------------------
-void PainelDeMenu::menuLogs() {
-    namespace fs = std::filesystem;
-    std::vector<fs::path> arquivos;
-    std::error_code ec;
-    if (fs::is_directory(DIR_LOGS, ec))
-        for (auto& e : fs::directory_iterator(DIR_LOGS, ec))
-            if (e.is_regular_file(ec)) arquivos.push_back(e.path());
-    std::sort(arquivos.begin(), arquivos.end());
-
-    if (arquivos.empty()) {
-        mensagem = std::string("Nenhum log encontrado em ") + DIR_LOGS + "/";
-        return;
+int PainelDeMenu::selecionarExecucao(
+    const std::vector<Persistencia::ResumoExecucao>& execucoes) {
+    limparTela();
+    std::cout << "HISTORICO DE SIMULACOES (" << execucoes.size() << ")\n\n";
+    if (execucoes.empty()) {
+        std::cout << "Nenhuma execucao registrada.\n";
+        aguardarEnter();
+        return 0;
     }
-    std::vector<std::string> itens;
-    for (auto& a : arquivos) itens.push_back(a.filename().string());
-    itens.push_back("Voltar");
-
-    int sel = 0;
-    while (true) {
-        sel = escolher("LOGS", itens, sel);
-        if (sel == VOLTAR || sel == static_cast<int>(itens.size()) - 1) return;
-        visualizarLog(arquivos[sel]);
+    for (const auto& e : execucoes) {
+        std::cout << "[#" << e.id << "] " << e.nomePreset
+                  << " | inicio: " << e.dataInicio
+                  << " | mapa: " << e.largura << 'x' << e.altura
+                  << " | turno final: " << e.turnoFinal
+                  << " | " << (e.dataFim.empty() ? "em andamento" : e.motivoEncerramento)
+                  << '\n';
     }
+    return lerInteiro("ID da execucao para consultar (0 para voltar)", 0);
 }
 
-void PainelDeMenu::visualizarLog(const std::filesystem::path& caminho) {
-    std::ifstream f(caminho);
-    std::vector<std::string> linhas;
-    for (std::string l; std::getline(f, l);) linhas.push_back(l);
+void PainelDeMenu::exibirCatalogos(
+    const std::vector<std::string>& presetsTxt,
+    const std::vector<std::string>& presetsSqlite,
+    const std::vector<Persistencia::ResumoExecucao>& execucoes) {
+    limparTela();
+    std::cout << "CATALOGO DE PRESETS E EXECUCOES\n\n"
+              << "PRESETS DO TXT (" << presetsTxt.size() << ")\n";
+    if (presetsTxt.empty()) std::cout << "  Nenhum preset TXT salvo.\n";
+    for (const auto& p : presetsTxt) std::cout << "  - " << p << '\n';
 
-    const size_t pag = altura > 10 ? altura - 6 : 5;
-    size_t ini = 0;
-    while (true) {
-        const size_t fim = std::min(ini + pag, linhas.size());
-        Terminal::limparTela();
-        std::cout << "==== LOG: " << caminho.filename().string() << " ====\n\n";
-        if (linhas.empty()) std::cout << "(log vazio)\n";
-        for (size_t i = ini; i < fim; ++i) std::cout << linhas[i] << "\n";
-        std::cout << "\n[" << (linhas.empty() ? 0 : ini + 1) << "-" << fim
-                  << " de " << linhas.size()
-                  << "]  CIMA/BAIXO: pagina | ESC: voltar\n" << std::flush;
+    std::cout << "\nPRESETS DO SQLITE (" << presetsSqlite.size() << ")\n";
+    if (presetsSqlite.empty()) std::cout << "  Nenhum preset SQLite salvo.\n";
+    for (const auto& p : presetsSqlite) std::cout << "  - " << p << '\n';
 
-        switch (Terminal::lerTecla()) {
-            case Terminal::Tecla::BAIXO:
-            case Terminal::Tecla::ENTER:
-            case Terminal::Tecla::ESPACO:
-            case Terminal::Tecla::DIREITA:
-                if (fim < linhas.size()) ini += pag;
-                break;
-            case Terminal::Tecla::CIMA:
-            case Terminal::Tecla::ESQUERDA:
-                ini = ini >= pag ? ini - pag : 0;
-                break;
-            case Terminal::Tecla::ESC:
-                return;
-            default:
-                break;
-        }
-    }
+    std::cout << "\nEXECUCOES REGISTRADAS (" << execucoes.size() << ")\n";
+    if (execucoes.empty()) std::cout << "  Nenhuma simulacao executada.\n";
+    for (const auto& e : execucoes)
+        std::cout << "  [#" << e.id << "] " << e.nomePreset
+                  << " | " << e.dataInicio
+                  << " | " << e.largura << 'x' << e.altura
+                  << " | turno " << e.turnoFinal << '\n';
+}
+
+void PainelDeMenu::exibirDetalhes(const Persistencia::DetalhesExecucao& d) {
+    const auto& r = d.resumo;
+    const auto& p = d.preset;
+    limparTela();
+    std::cout << "============================================================\n"
+              << "DETALHES DA SIMULACAO #" << r.id << '\n'
+              << "============================================================\n"
+              << "Preset: " << r.nomePreset << '\n'
+              << "Inicio: " << r.dataInicio << '\n'
+              << "Fim: " << (r.dataFim.empty() ? "execucao nao finalizada" : r.dataFim) << '\n'
+              << "Diretorio TXT: " << r.diretorioTxt << '\n'
+              << "Mapa: " << r.largura << 'x' << r.altura << '\n'
+              << "Turno final: " << r.turnoFinal << '\n'
+              << "Motivo: " << (r.motivoEncerramento.empty() ? "nao registrado" : r.motivoEncerramento)
+              << "\n\nPRESET\n"
+              << "Nome: " << p.getNome() << '\n'
+              << "Limite de turnos: " << p.getLimiteTurnos() << '\n'
+              << "Raposas: " << p.getQuantidadeRaposas() << '\n'
+              << "Aguias: " << p.getQuantidadeAguias() << '\n'
+              << "Cobras: " << p.getQuantidadeCobras() << '\n'
+              << "Galinhas: " << p.getQuantidadeGalinhas() << '\n'
+              << "Coelhos: " << p.getQuantidadeCoelhos() << '\n'
+              << "Plantas: " << p.getQuantidadePlantas() << '\n'
+              << "Encerrar por extincao: " << (p.getEncerrarPorExtincao() ? "sim" : "nao") << '\n'
+              << "Encerrar por cadeia: " << (p.getEncerrarPorCadeiaQuebrada() ? "sim" : "nao") << '\n'
+              << "Modo automatico: " << (p.getModoAutomatico() ? "sim" : "nao") << '\n'
+              << "Intervalo: " << p.getIntervaloTurnosMs() << " ms\n\n";
+
+    std::cout << "ANIMAIS NO ESTADO FINAL (" << d.animais.size() << ")\n";
+    for (const auto& a : d.animais)
+        std::cout << '#' << a.id << " | " << a.especie << " | (" << a.x << ',' << a.y
+                  << ") | energia " << a.energia << " | velocidade " << a.velocidadeMaxima
+                  << " | visao " << a.raioVisao << " | ataque " << a.alcanceAtaque
+                  << " | reproducao " << a.taxaReproducao << '\n';
+    if (d.animais.empty()) std::cout << "  Nenhum animal no estado final.\n";
+
+    std::cout << "\nVEGETAIS NO ESTADO FINAL (" << d.vegetais.size() << ")\n";
+    for (const auto& v : d.vegetais)
+        std::cout << '#' << v.id << " | (" << v.x << ',' << v.y << ") | energia " << v.energia
+                  << " | energia/turno " << v.energiaPorTurno
+                  << " | energia minima " << v.energiaMinimaReproducao
+                  << " | energia/semente " << v.energiaPorSemente
+                  << " | max sementes " << v.quantidadeMaximaSementes
+                  << " | raio " << v.raioDispersao
+                  << " | reproducao " << v.taxaReproducao << '\n';
+    if (d.vegetais.empty()) std::cout << "  Nenhum vegetal no estado final.\n";
+
+    std::cout << "\nEVENTOS (" << d.eventos.size() << ")\n";
+    for (const auto& e : d.eventos)
+        std::cout << "[evento " << e.id << " | turno " << e.turno << "] " << e.mensagem << '\n';
+    if (d.eventos.empty()) std::cout << "  Nenhum evento registrado.\n";
+}
+
+void PainelDeMenu::exibirLogs(const std::vector<std::string>& eventos) {
+    limparTela();
+    std::cout << "HISTORICO DE EVENTOS (" << eventos.size() << ")\n\n";
+    if (eventos.empty()) std::cout << "Nenhum evento registrado.\n";
+    for (const auto& evento : eventos) std::cout << evento << '\n';
+    aguardarEnter();
+}
+
+void PainelDeMenu::exibirResumoFinal(const std::string& motivo,
+                                    const std::string& diretorio,
+                                    int idExecucao,
+                                    std::size_t animais,
+                                    std::size_t vegetais,
+                                    std::size_t eventos) {
+    limparTela();
+    std::cout << "========================================\n"
+              << "           SIMULACAO ENCERRADA\n"
+              << "========================================\n\n"
+              << "Motivo: " << motivo << "\n\n"
+              << "Animais salvos: " << animais << '\n'
+              << "Vegetais salvos: " << vegetais << '\n'
+              << "Eventos salvos: " << eventos << '\n'
+              << "Diretorio TXT: " << diretorio << '\n'
+              << "Banco SQLite: data/simulacoes.db\n"
+              << "ID da execucao: " << idExecucao << '\n';
+}
+
+void PainelDeMenu::aguardarEnter(const std::string& mensagem) {
+    std::cout << "\n" << mensagem;
+    std::string pausa;
+    if (!std::getline(std::cin, pausa)) std::cin.clear();
 }
 
 } // namespace Paineis

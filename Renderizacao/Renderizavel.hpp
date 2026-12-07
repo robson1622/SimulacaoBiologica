@@ -2,27 +2,33 @@
 #define RENDERIZAVEL_HPP
 
 #include <string>
-#include <list>
+
 #include "../Simulacao/Vetor.hpp"
 #include "Tipo.hpp"
+#include <string>
+#include <list>
+
+
+using namespace std;
 
 namespace Renderizacao {
 
     class Renderizavel {
 
     protected:
-        uint32_t id;
-        std::string emoji;
+        int id;
         Vetor posicao;
+        string representacao;
         Tipo tipo;
-        bool registrado;
+        
+    private:
+        static list<Renderizavel*> renderizaveis;
+        static uint ultimoID;
+        friend class Cursor;
 
-        inline static std::list<Renderizavel*> listaRenderizaveis;
-        inline static uint32_t proximoId = 0;
     public:
 
-        Renderizavel(std::string emoji, Vetor posicao, Tipo tipo);
-
+        Renderizavel(Vetor posicao, Tipo tipo);
         ~Renderizavel();
 
         Vetor getPosicao() const;
@@ -30,9 +36,10 @@ namespace Renderizacao {
 
         void setPosicao(Vetor posicao);
         void setTipo(Tipo tipo);
+        static const list<Renderizavel*>& getRenderizaveis();
 
         virtual std::string renderizar() const = 0;
-
+        
     };
 
 }

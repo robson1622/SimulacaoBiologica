@@ -1,44 +1,27 @@
-#ifndef CURSOR_H
-#define CURSOR_H
+#ifndef CURSOR_HPP
+#define CURSOR_HPP
 
-#include <algorithm>
-#include <string>
-#include "../Simulacao/Vetor.hpp"
 #include "Renderizavel.hpp"
-#include "Tipo.hpp"
-
+#include <string>
 
 namespace Renderizacao {
-   
-// Cursor movido pelo usuario. Nao entra na lista global (salvar = false):
-// o PainelDeSimulacao o desenha por cima de tudo.
+
+// Cursor de selecao de celulas. A posicao e independente da lista de seres
+// vivos, portanto tambem pode selecionar celulas vazias ou camadas sobrepostas.
 class Cursor : public Renderizavel {
-    Renderizavel *alvoAnterior = nullptr;
-    std::list<Renderizavel*>::iterator alvoAnteriorIterador;
+private:
+    Cursor();
+
 public:
-    Cursor(Vetor pos = Vetor(0, 0), std::string _emoji = "[]")
-        : Renderizavel(_emoji, pos, Tipo::CURSOR) {}
+    static Cursor& getInstance();
 
-    void setPosition(Vetor pos)     { posicao = pos; }
-    void setEmoji(std::string emo)  { emoji = std::move(emo); }
-
-    // Move e o cursor +1 anda para frente na lista, -1 para tras.
-    void mover(int8_t direcao) {
-        if (alvoAnterior) {
-            posicao.setX(alvoAnterior->getPosicao().getX());
-            posicao.setY(alvoAnterior->getPosicao().getY());
-        }
-        else{
-            if (direcao > 0 && alvoAnteriorIterador != listaRenderizaveis.end()) {
-                ++alvoAnteriorIterador;
-            } else if (direcao < 0 && alvoAnteriorIterador != listaRenderizaveis.begin()) {
-                --alvoAnteriorIterador;
-            }
-            alvoAnterior = *(alvoAnteriorIterador);
-        }
-    }
-    const Renderizavel* alvo() const { return alvoAnterior; }
-    std::string renderizar() const override { return emoji; }
+    void mover(int deslocamentoX, int deslocamentoY, int largura, int altura);
+    void operator++();
+    void operator--();
+    const Renderizavel& getAlvo() const;
+    std::string renderizar() const override;
 };
-}
+
+} // namespace Renderizacao
+
 #endif

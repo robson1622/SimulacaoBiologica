@@ -1120,7 +1120,8 @@ void testarIntegracao() {
 
         simulacao.executarTurno();
 
-        std::set<std::pair<int, int>> posicoes;
+        std::set<std::pair<int, int>> posicoesAnimais;
+        std::set<std::pair<int, int>> posicoesPlantas;
 
         for (const auto& ser : simulacao.getSeresVivos()) {
 
@@ -1143,18 +1144,14 @@ void testarIntegracao() {
                 ser->getEnergiaMaxima()
             );
 
-            // Nenhuma sobreposicao de individuos
-
-            assert(posicoes.emplace(
-                posicao.getX(),
-                posicao.getY()
-            ).second);
+            // No maximo um animal e uma planta por celula.
+            auto& camada = ser->getEspecie() == Simulacao::Especie::PLANTA
+                ? posicoesPlantas : posicoesAnimais;
+            assert(camada.emplace(posicao.getX(), posicao.getY()).second);
         }
 
-        assert(
-            simulacao.getQuantidadeSeresVivos() ==
-            posicoes.size()
-        );
+        assert(simulacao.getQuantidadeSeresVivos() ==
+            posicoesAnimais.size() + posicoesPlantas.size());
     }
 
     assert(simulacao.getTurno() == TURNOS);

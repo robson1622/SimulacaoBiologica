@@ -86,15 +86,19 @@ int main() {
     std::cout << "[OK] Busca de parceiro\n";
 
 
-    // COLISAO
+    // COLISAO ENTRE ANIMAIS (plantas podem compartilhar a celula).
 
-    assert(!simulacao.moverAnimal(
-        *raposa, Vetor(0, -1)));
-
+    assert(simulacao.adicionarAnimal(Especie::AGUIA, Vetor(4, 3)));
+    auto* aguia = simulacao.buscarAnimal(Vetor(4, 3));
+    assert(aguia != nullptr);
+    assert(!simulacao.moverAnimal(*raposa, Vetor(0, -1)));
     assert(raposa->getPosicao() == Vetor(4, 4));
     assert(raposa->getEnergia() == 100);
+    assert(simulacao.buscarVegetal(Vetor(4, 3)) != nullptr);
+    assert(simulacao.removerSerVivo(*aguia));
+    assert(simulacao.buscarSerVivo(Vetor(4, 3)) == simulacao.buscarVegetal(Vetor(4, 3)));
 
-    std::cout << "[OK] Controle de colisao\n";
+    std::cout << "[OK] Colisao entre animais e sobreposicao vegetal\n";
 
 
     // MAPA INICIAL

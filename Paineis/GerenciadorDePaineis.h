@@ -1,65 +1,67 @@
-#ifndef GERENCIADOR_DE_PAINEIS_H
-#define GERENCIADOR_DE_PAINEIS_H
+#ifndef GERENCIADORPAINEIS_H
+#define GERENCIADORPAINEIS_H
 
-#include <chrono>
-#include <cstdint>
-#include <memory>
-#include <string>
-
-#include "EstadosDoSistema.h"
-#include "../Simulacao/GerenciadorSimulacao.hpp"
 #include "PainelDeControle.h"
 #include "PainelDeInformacoes.h"
 #include "PainelDeMenu.h"
 #include "PainelDeSimulacao.h"
-#include "Preset.h"
-#include "PresetDAO.h"
-#include "Terminal.h"
+
+#include "../Preset.hpp"
+#include "../Simulacao/GerenciadorSimulacao.hpp"
+
+
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace Persistencia { class GerenciadorDePersistencia; }
 
 namespace Paineis {
 
+struct ResultadoMenuPrincipal {
+    std::unique_ptr<Preset> preset;
+    bool sair = false;
+};
+
+// Orquestra os quatro paineis da arquitetura UML. Concentra interacao com o
+// terminal, mas delega as regras biologicas e o acesso aos dados aos seus
+// respectivos gerenciadores.
 class GerenciadorDePaineis {
-public:
-    static constexpr uint32_t LARGURA_LATERAL = 44;
-    static constexpr uint32_t ALTURA_INFO = 6;
-    static constexpr uint32_t ALTURA_CONTROLE = 14;
-
 private:
-    using Relogio = std::chrono::steady_clock;
-
-    EstadoDoSistema estadoAtual;
-    uint32_t largura;
-    uint32_t altura;
-    Preset preset;
-    PresetDAOTxt presetDAO;
-    PainelDeMenu pMenu;
+    unsigned int largura = 0;
+    unsigned int altura = 0;
     PainelDeControle pControle;
-    PainelDeSimulacao pSimulacao;
+    PainelDeMenu pMenu;
     PainelDeInformacoes pInformacoes;
-    std::unique_ptr<GerenciadorSimulacao> simulacao;
-    std::unique_ptr<Terminal::ModoCru> modoCru;
-    Relogio::time_point ultimaIteracao;
+    PainelDeSimulacao pSimulacao;
 
-    GerenciadorDePaineis(uint32_t largura, uint32_t altura);
-
-    // Helpers de estado
-    void atualizarMenu();
-    void carregarPreset();
-    void voltarAoMenu(const std::string& aviso = "");
-    void iniciarSimulacao();
-    void atualizarSimulacao();
-    void mostrarFimDaSimulacao();
-    void liberarSimulacao();
+    void atualizar(bool modoAutomatico);
+    std::unique_ptr<Preset> selecionarPresetTxt(Persistencia::GerenciadorDePersistencia& persistencia);
+    std::unique_ptr<Preset> selecionarPresetSqlite(Persistencia::GerenciadorDePersistencia& persistencia);
+    bool confirmarEEditar(Preset& preset);
 
 public:
-    static GerenciadorDePaineis& instancia(uint32_t largura = 120, uint32_t altura = 40);
+    GerenciadorDePaineis() = default;
 
-    GerenciadorDePaineis(const GerenciadorDePaineis&) = delete;
-    GerenciadorDePaineis& operator=(const GerenciadorDePaineis&) = delete;
+    void setGSimulacao(Simulacao::GerenciadorSimulacao* simulacao);
+    ResultadoMenuPrincipal selecionarPreset(Persistencia::GerenciadorDePersistencia& catalogo);
 
-    bool rodando() const;
-    void atualizar();
+    // Executa a interface de simulacao. O callback e chamado depois de cada
+    // turno para que GerenciadorPrincipal coordene a persistencia incremental.
+    std::string executarSimulacao(
+        Simulacao::GerenciadorSimulacao& simulacao,
+        const Preset& preset,
+        const std::function<void()>& aposExecutarTurno
+    );
+
+    void exibirResumoFinal(const std::string& motivo,
+                           const std::string& diretorio,
+                           int idExecucao,
+                           std::size_t animais,
+                           std::size_t vegetais,
+                           std::size_t eventos);
 };
 
 } // namespace Paineis
+
 #endif

@@ -2,14 +2,18 @@
 
 namespace Renderizacao {
 
-    Renderizavel::Renderizavel(std::string _emoji, Vetor posicao, Tipo tipo)
-        : id(proximoId++), emoji(_emoji),
-          posicao(posicao), registrado(true), tipo(tipo) {
-        if (registrado) listaRenderizaveis.push_back(this);
-          
+    uint Renderizacao::Renderizavel::ultimoID = 0;
+    list<Renderizavel*> Renderizacao::Renderizavel::renderizaveis;
+
+    Renderizavel::Renderizavel(Vetor posicao, Tipo tipo)
+        : posicao(posicao), tipo(tipo){
+            id = ultimoID + 1;
+            ultimoID++;
+            renderizaveis.push_back(this);
     }
+
     Renderizavel::~Renderizavel(){
-        if (registrado) listaRenderizaveis.remove(this);
+        renderizaveis.remove(this);
     }
 
     Vetor Renderizavel::getPosicao() const {
@@ -26,6 +30,10 @@ namespace Renderizacao {
 
     void Renderizavel::setTipo(Tipo tipo) {
         this->tipo = tipo;
+    }
+    
+    const list<Renderizavel*>& Renderizavel::getRenderizaveis() {
+        return renderizaveis;
     }
 
 }

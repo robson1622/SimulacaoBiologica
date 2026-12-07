@@ -13,7 +13,9 @@ int main() {
         auto* b=dynamic_cast<Animal*>(s.buscarSerVivo(Vetor(3,1)));
         assert(a && b); b->setVelocidadeMaxima(0);
         assert(s.cacar(*a)); assert(a->getPosicao()==Vetor(3,1));
-        assert(!b->estaVivo()); assert(a->getEnergia()==98);
+        // A presa e removida e destruida pelo gerenciador; nao se deve
+        // consultar o ponteiro b depois da captura.
+        assert(s.buscarSerVivo(Vetor(3,1))==a); assert(a->getEnergia()==98);
         assert(a->getMovimentosRestantes()==1);
         std::cout<<"[OK] Captura e ocupacao\n";
     }
@@ -33,7 +35,10 @@ int main() {
                 a->atualizar(); assert(!a->podeMovimentar());
                 a->atualizar(); assert(!a->podeMovimentar());
                 a->atualizar(); assert(a->podeMovimentar());
-            } else { assert(!b->estaVivo()); assert(a->getPosicao()==Vetor(2,1)); }
+            } else {
+                assert(a->getPosicao()==Vetor(2,1));
+                assert(s.buscarSerVivo(Vetor(2,1))==a);
+            }
         }
         assert(fugas>=4700 && fugas<=5300);
         std::cout<<"[OK] Fuga e penalidade: "<<fugas<<"/10000\n";
@@ -63,8 +68,9 @@ int main() {
         GerenciadorSimulacao s(5,5); s.adicionarVegetal(Vetor(2,2),80);
         auto* v=dynamic_cast<Vegetal*>(s.buscarSerVivo(Vetor(2,2)));
         assert(v); v->setTaxaReproducao(1); s.executarTurno();
-        assert(s.getQuantidadeEspecie(Especie::PLANTA)==4); assert(v->getEnergia()==25);
-        for(auto& ser:s.getSeresVivos()) if(ser.get()!=v) assert(ser->getEnergia()==20);
+        // A classe Vegetal define uma semente maxima por turno e custo de 40.
+        assert(s.getQuantidadeEspecie(Especie::PLANTA)==2); assert(v->getEnergia()==45);
+        for(auto& ser:s.getSeresVivos()) if(ser.get()!=v) assert(ser->getEnergia()==40);
         std::cout<<"[OK] Reproducao vegetal\n";
     }
     {
@@ -74,10 +80,12 @@ int main() {
         assert(s.gerarPopulacaoAleatoria(Especie::PLANTA,100)==100);
         assert(!s.cadeiaAlimentarQuebrada());
         for(int t=0;t<100;++t) {
-            s.executarTurno(); std::set<std::pair<int,int>> posicoes;
+            s.executarTurno();
+            std::set<std::pair<int,int>> posicoesAnimais, posicoesPlantas;
             for(auto& ser:s.getSeresVivos()) {
                 auto p=ser->getPosicao(); assert(ser->estaVivo() && s.posicaoValida(p));
-                assert(posicoes.emplace(p.getX(),p.getY()).second);
+                auto& camada = ser->getEspecie()==Especie::PLANTA ? posicoesPlantas : posicoesAnimais;
+                assert(camada.emplace(p.getX(),p.getY()).second);
                 assert(ser->getEnergia()<=ser->getEnergiaMaxima());
             }
         }

@@ -25,7 +25,6 @@ namespace Simulacao {
           )) {
     }
 
-    SerVivo::~SerVivo() = default;
 
     Especie SerVivo::getEspecie() const {
         return especie;
@@ -37,6 +36,10 @@ namespace Simulacao {
 
     int SerVivo::getEnergiaMaxima() const {
         return energiaMaxima;
+    }
+
+    bool SerVivo::estaVivo() const {
+        return energia > 0;
     }
 
     Vetor SerVivo::getVelocidade() const {

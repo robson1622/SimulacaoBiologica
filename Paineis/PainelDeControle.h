@@ -1,40 +1,40 @@
-#ifndef PAINEL_DE_CONTROLE_H
-#define PAINEL_DE_CONTROLE_H
+#ifndef PAINELDECONTROLE_H
+#define PAINELDECONTROLE_H
 
-#include <cstdint>
-
-#include "Painel.h"
 #include "../Renderizacao/Cursor.h"
-#include "../Simulacao/GerenciadorSimulacao.hpp"
-#include "Terminal.h"
 
 namespace Paineis {
 
-class PainelDeControle : public Painel {
-public:
-    enum class Comando { NENHUM, ENCERRAR };
+enum class AcaoControle {
+    NENHUMA = 0,
+    AVANCAR_TURNO,
+    CONSULTAR_LOGS,
+    ENCERRAR
+};
 
-    PainelDeControle(uint32_t largura, uint32_t altura, uint32_t velocidadeIteracao = 1);
-
-    void setSimulacao(Simulacao::GerenciadorSimulacao* s);
-    const Renderizacao::Cursor& getCursor() const;
-
-    // Interpreta uma tecla. Devolve ENCERRAR quando o usuario pede para sair.
-    Comando processarTecla(Terminal::Tecla t);
-
-    void desenhar() override;
-
+class PainelDeControle {
 private:
-    static constexpr uint32_t VELOCIDADE_MAX = 30;
-    static constexpr uint32_t MAX_ATRIBUTOS = 6;
+    int largura = 0;
+    int altura = 0;
+    Renderizacao::Cursor* cursor = nullptr;
 
-    uint32_t velocidadeIteracao;
-    uint32_t velocidadeAnterior;
-    Renderizacao::Cursor cursor;
-    Simulacao::GerenciadorSimulacao* sim = nullptr;
+public:
+    static constexpr int TECLA_CIMA = 1001;
+    static constexpr int TECLA_BAIXO = 1002;
+    static constexpr int TECLA_ESQUERDA = 1003;
+    static constexpr int TECLA_DIREITA = 1004;
+    static constexpr int TECLA_TIMEOUT = -2;
+    static constexpr int TECLA_FIM = -1;
 
-    void setVelocidade(uint32_t v);
+    PainelDeControle();
+    void setDimenssao(int largura, int altura);
+
+    // Interpreta uma tecla e aplica movimentos no Cursor. A alternancia do
+    // modo automatico e atualizada diretamente na referencia recebida.
+    AcaoControle processarTecla(int tecla, bool& modoAutomatico);
+    void atualizar(unsigned int linha, bool modoAutomatico) const;
 };
 
 } // namespace Paineis
+
 #endif

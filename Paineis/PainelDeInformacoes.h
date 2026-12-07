@@ -1,24 +1,25 @@
-#ifndef PAINEL_DE_INFORMACOES_H
-#define PAINEL_DE_INFORMACOES_H
+#ifndef PAINELINFORMACOES_H
+#define PAINELINFORMACOES_H
 
-#include <cstdint>
-
-#include "Painel.h"
 #include "../Simulacao/GerenciadorSimulacao.hpp"
+
+#include <string>
+#include <vector>
 
 namespace Paineis {
 
-// Resumo geral da simulacao (o status do ser sob o cursor fica no painel de controle).
-class PainelDeInformacoes : public Painel {
-    const Simulacao::GerenciadorSimulacao* sim = nullptr;
+class PainelDeInformacoes {
+private:
+    Simulacao::GerenciadorSimulacao* gSimulacao = nullptr;
+    std::vector<std::string> linhas;
 
 public:
-    PainelDeInformacoes(uint32_t largura, uint32_t altura);
-
-    void setSimulacao(const Simulacao::GerenciadorSimulacao* s);
-
-    void desenhar() override;
+    void setGS(Simulacao::GerenciadorSimulacao* simulacao) { gSimulacao = simulacao; }
+    void preparar();
+    std::size_t getQuantidadeLinhas() const { return linhas.size(); }
+    void atualizar(unsigned int linha) const;
 };
 
 } // namespace Paineis
+
 #endif

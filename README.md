@@ -1,2 +1,7 @@
-# SimulacaoBiologica
-Este repositório foi criado para acomodar todos os arquivos da disciplina de Programação Avançada - PPGCA - UTFPR.
+
+Como compilar :
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j4
+ctest --test-dir build --output-on-failure
+./build/simulador

@@ -84,6 +84,8 @@ public:
 
     bool validar() const;
 
+    void print() const;
+
 };
 
 #endif

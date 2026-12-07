@@ -55,7 +55,7 @@ namespace Simulacao {
             int energiaInicial = 100
         );
 
-        ~Animal() ;
+        ~Animal();
 
         
         int getVelocidadeMaxima() const;

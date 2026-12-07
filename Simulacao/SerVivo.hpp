@@ -35,12 +35,13 @@ namespace Simulacao {
             double taxaReproducao
         );
 
-        ~SerVivo() = default;
+        virtual ~SerVivo() = default;
 
         Especie getEspecie() const;
 
         int getEnergia() const;
         int getEnergiaMaxima() const;
+        bool estaVivo() const;
 
         Vetor getVelocidade() const;
 

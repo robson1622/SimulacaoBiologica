@@ -5,6 +5,7 @@
 #include "VegetalDao.hpp"
 #include "PresetDao.hpp"
 #include "EventoDao.hpp"
+#include "ModelosPersistencia.hpp"
 
 #include "../Simulacao/SerVivo.hpp"
 #include "../Preset.hpp"
@@ -15,6 +16,9 @@
 #include <string>
 
 namespace Persistencia {
+
+class PresetDaoSqlite;
+class SimulacaoDaoSqlite;
 
 class GerenciadorDePersistencia {
 
@@ -30,6 +34,10 @@ private:
     std::unique_ptr<VegetalDao> vDao;
     std::unique_ptr<PresetDao> pDao;
     std::unique_ptr<EventoDao> eDao;
+    std::unique_ptr<PresetDaoSqlite> pDaoSqlite;
+    std::unique_ptr<SimulacaoDaoSqlite> sDaoSqlite;
+    std::string diretorio;
+    int idExecucao = 0;
 
 public:
 
@@ -40,7 +48,8 @@ public:
 
         const Preset* preset,
 
-        const std::string& diretorio = "data"
+        const std::string& diretorio = "data",
+        const std::string& caminhoBanco = ""
     );
 
     ~GerenciadorDePersistencia();
@@ -48,6 +57,9 @@ public:
     // Salvamento geral
 
     bool save();
+    bool iniciarExecucao();
+    bool finalizarExecucao(int turnoFinal, const std::string& motivo);
+    int getIdExecucao() const;
 
     bool salvarSeresVivos();
 
@@ -66,11 +78,13 @@ public:
     );
 
     bool salvarEvento(
-        const std::string& evento
+        const std::string& evento,
+        int turno = 0
     );
 
     bool salvarEventos(
-        const std::vector<std::string>& eventos
+        const std::vector<std::string>& eventos,
+        int turno = 0
     );
 
     // Carregamento
@@ -89,6 +103,10 @@ public:
 
     std::list<std::unique_ptr<std::string>>
         carregarEventos();
+
+    std::list<std::unique_ptr<Preset>> carregarPresetsSqlite();
+    std::vector<ResumoExecucao> listarExecucoes() const;
+    bool carregarDetalhesExecucao(int id, DetalhesExecucao& detalhes) const;
 
 };
 
