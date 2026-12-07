@@ -1,5 +1,5 @@
 #include "Preset.hpp"
-
+#include <iostream>
 Preset::Preset()
     : nome("Padrao"),
       largura(20),
@@ -222,4 +222,22 @@ bool Preset::validar() const {
     }
 
     return true;
+}
+
+void Preset::print() const {
+
+    std::cout << "nome : " << nome <<  std::endl;
+    std::cout << "largura : " << largura <<    std::endl;
+    std::cout << "altura : " << altura <<  std::endl;
+    std::cout << "limiteTurnos : " << limiteTurnos <<  std::endl;
+    std::cout << "quantidadeRaposas : " << quantidadeRaposas <<    std::endl;
+    std::cout << "quantidadeAguias : " << quantidadeAguias <<  std::endl;
+    std::cout << "quantidadeCobras : " << quantidadeCobras <<  std::endl;
+    std::cout << "quantidadeGalinhas : " << quantidadeGalinhas <<  std::endl;
+    std::cout << "quantidadeCoelhos : " << quantidadeCoelhos <<    std::endl;
+    std::cout << "quantidadePlantas : " << quantidadePlantas <<    std::endl;
+    std::cout << "encerrarPorExtincao : " << encerrarPorExtincao <<    std::endl;
+    std::cout << "encerrarPorCadeiaQuebrada : " << encerrarPorCadeiaQuebrada <<    std::endl;
+    std::cout << "modoAutomatico : " << modoAutomatico <<  std::endl;
+    std::cout << "intervaloTurnosMs : " << intervaloTurnosMs <<    std::endl;
 }

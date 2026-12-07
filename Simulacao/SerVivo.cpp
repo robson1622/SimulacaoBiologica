@@ -25,7 +25,6 @@ namespace Simulacao {
           )) {
     }
 
-    SerVivo::~SerVivo() = default;
 
     Especie SerVivo::getEspecie() const {
         return especie;

@@ -35,7 +35,7 @@ namespace Simulacao {
             double taxaReproducao
         );
 
-        ~SerVivo() override;
+        virtual ~SerVivo() = default;
 
         Especie getEspecie() const;
 
